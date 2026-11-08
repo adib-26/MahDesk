@@ -1,7 +1,35 @@
 services:
-    mailpit:
-        image: axllent/mailpit:latest
-        restart: unless-stopped
-        ports:
-            - '1025:1025'
-            - '8025:8025'
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: MahbubDesk
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/database.sqlite
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: database
+      CACHE_STORE: database
+      MAIL_MAILER: mailpit
+      MAILPIT_HOST: mailpit
+      MAILPIT_PORT: "1025"
+      MAIL_FROM_ADDRESS: hello@example.com
+      MAIL_FROM_NAME: MahbubDesk
+    volumes:
+      - desk-data:/data
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  desk-data:

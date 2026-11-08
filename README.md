@@ -76,6 +76,18 @@ php artisan desk:poll-testmail
 php artisan desk:run-automations
 ```
 
+## Docker
+
+Docker runs the same desk with SQLite stored in a volume and Mailpit beside it. The first start creates the application key, migrates, and seeds the demo accounts.
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:8000](http://localhost:8000). Mail sent by the app is at [http://localhost:8025](http://localhost:8025). Sign in with `owner@desk.test` and the password `password`.
+
+The database and application key stay in the `desk-data` volume. `docker compose down` keeps them. `docker compose down -v` deletes them.
+
 ## Mail
 
 **Mail the app sends** (verification, password reset, invitations, ticket notifications) goes to Mailpit when `MAIL_MAILER=mailpit`.

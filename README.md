@@ -117,7 +117,7 @@ php artisan test
 
 ## License
 
-Copyright (c) 2026 Adib. All Rights Reserved.
+Copyright (c) 2026 adib-26. All Rights Reserved.
 
 MahDesk is not open source. You may not use, copy, modify, or distribute this project without prior written permission from the copyright holder.
 

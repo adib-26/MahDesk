@@ -117,4 +117,8 @@ php artisan test
 
 ## License
 
-The Laravel skeleton this app started from is open-source software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Copyright (c) 2026 Adib. All Rights Reserved.
+
+MahDesk is not open source. You may not use, copy, modify, or distribute this project without prior written permission from the copyright holder.
+
+Laravel and the other third-party packages this app uses keep their own licenses. The MIT license on the Laravel framework does not grant a license to the MahDesk application code.

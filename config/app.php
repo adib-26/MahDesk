@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'MahbubDesk'),
 
     /*
     |--------------------------------------------------------------------------
@@ -53,6 +53,15 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+
+    /*
+    | Extra hostnames that may appear in the Host header, besides APP_URL.
+    | Comma-separated. Password-reset and invitation links ignore any other host.
+    */
+    'trusted_hosts' => array_values(array_filter(array_map(
+        trim(...),
+        explode(',', (string) env('TRUSTED_HOSTS', '')),
+    ))),
 
     /*
     |--------------------------------------------------------------------------

@@ -9,12 +9,14 @@ use App\Enums\TicketCategory;
 use App\Enums\TicketChannel;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Services\TicketAttachmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Ticket extends Model
 {
@@ -22,7 +24,11 @@ class Ticket extends Model
 
     protected static function booted(): void
     {
-        static::deleting(fn (Ticket $ticket) => \App\Services\TicketAttachmentService::purgeFilesForTickets([$ticket->id]));
+        static::creating(function (Ticket $ticket) {
+            $ticket->reply_token ??= Str::lower(Str::random(32));
+        });
+
+        static::deleting(fn (Ticket $ticket) => TicketAttachmentService::purgeFilesForTickets([$ticket->id]));
     }
 
     protected $fillable = [
@@ -201,7 +207,23 @@ class Ticket extends Model
      */
     public function emailReference(): string
     {
-        return "[#{$this->number}]";
+        return $this->reply_token
+            ? "[#{$this->number}:{$this->reply_token}]"
+            : "[#{$this->number}]";
+    }
+
+    /** Reply-To address that carries this ticket's secret, so a guessed number is not enough. */
+    public function customerReplyAddress(): string
+    {
+        $address = $this->workspace->inboundEmailAddress();
+
+        if (! $this->reply_token || ! str_contains($address, '@')) {
+            return $address;
+        }
+
+        [$local, $host] = explode('@', $address, 2);
+
+        return $local.'+'.$this->reply_token.'@'.$host;
     }
 
     public function emailSubject(): string
@@ -212,7 +234,7 @@ class Ticket extends Model
     /** Extract a ticket number from a subject such as "Re: [#42] Login issue". */
     public static function numberFromEmailSubject(?string $subject): ?int
     {
-        return preg_match('/\[#(\d{1,9})\]/', (string) $subject, $match) ? (int) $match[1] : null;
+        return preg_match('/\[#(\d{1,9})(?::[a-z0-9]+)?\]/i', (string) $subject, $match) ? (int) $match[1] : null;
     }
 
     public function transitionStatus(TicketStatus $new, ?int $actorId = null): void

@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
 
 class WorkspaceInvitation extends Model
 {
+    /** Plain token for the email link. Only the hash is stored. */
+    public ?string $plainToken = null;
+
     protected $fillable = [
         'workspace_id',
         'invited_by',
@@ -74,14 +77,18 @@ class WorkspaceInvitation extends Model
             ->whereRaw('lower(email) = ?', [Str::lower($email)])
             ->delete();
 
-        return $workspace->invitations()->create([
+        $plain = Str::random(64);
+        $invitation = $workspace->invitations()->create([
             'invited_by' => $inviter?->id,
             'name' => $name,
             'email' => Str::lower($email),
             'role' => $role->value,
             'can_view_unassigned' => $canViewUnassigned && $role === MemberRole::Agent,
-            'token' => Str::random(64),
+            'token' => hash('sha256', $plain),
             'expires_at' => now()->addDays(7),
         ]);
+        $invitation->plainToken = $plain;
+
+        return $invitation;
     }
 }

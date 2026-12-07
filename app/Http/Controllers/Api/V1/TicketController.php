@@ -52,10 +52,10 @@ class TicketController extends Controller
                     ->orWhere(fn ($open) => $open->whereNull('resolved_at')->where('resolution_due_at', '>=', now()))))
             ->when($request->filter('created_from'), fn ($q, $date) => $q->where('created_at', '>=', $date))
             ->when($request->filter('created_to'), fn ($q, $date) => $q->where('created_at', '<=', $date))
-            ->when($request->filter('q'), fn ($q, $search) => $q->where(fn ($w) => $w
-                ->whereContains('subject', $search)
-                ->orWhere('number', ltrim($search, '#'))
-                ->orWhereHas('contact', fn ($c) => $c->whereContains(['name', 'email'], $search))));
+            ->when(is_string($request->filter('q')) && $request->filter('q') !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->whereContains('subject', $request->filter('q'))
+                ->orWhere('number', ltrim($request->filter('q'), '#'))
+                ->orWhereHas('contact', fn ($c) => $c->whereContains(['name', 'email'], $request->filter('q')))));
 
         return TicketResource::collection(
             $request->applySort($query)->paginate($request->perPage())->withQueryString(),

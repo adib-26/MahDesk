@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MemberRole;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,8 +27,8 @@ class DashboardTest extends TestCase
     public function test_customers_cannot_open_the_agent_desk()
     {
         $user = User::factory()->create();
-        $workspace = \App\Models\Workspace::create(['name' => 'Acme', 'slug' => 'acme']);
-        $workspace->members()->attach($user, ['role' => \App\Enums\MemberRole::Customer->value]);
+        $workspace = Workspace::create(['name' => 'Acme', 'slug' => 'acme']);
+        $workspace->members()->attach($user, ['role' => MemberRole::Customer->value]);
 
         $this->actingAs($user)
             ->get("/w/{$workspace->slug}")
@@ -36,8 +38,8 @@ class DashboardTest extends TestCase
     public function test_agents_see_their_own_analytics_instead_of_the_ticket_list(): void
     {
         $agent = User::factory()->create();
-        $workspace = \App\Models\Workspace::create(['name' => 'Acme', 'slug' => 'acme']);
-        $workspace->members()->attach($agent, ['role' => \App\Enums\MemberRole::Agent->value]);
+        $workspace = Workspace::create(['name' => 'Acme', 'slug' => 'acme']);
+        $workspace->members()->attach($agent, ['role' => MemberRole::Agent->value]);
 
         $this->actingAs($agent)
             ->get('/w/acme')
@@ -48,8 +50,8 @@ class DashboardTest extends TestCase
     public function test_a_manager_without_a_team_still_opens_analytics(): void
     {
         $manager = User::factory()->create();
-        $workspace = \App\Models\Workspace::create(['name' => 'Acme', 'slug' => 'acme-manager']);
-        $workspace->members()->attach($manager, ['role' => \App\Enums\MemberRole::Manager->value]);
+        $workspace = Workspace::create(['name' => 'Acme', 'slug' => 'acme-manager']);
+        $workspace->members()->attach($manager, ['role' => MemberRole::Manager->value]);
 
         $this->actingAs($manager)
             ->get('/w/acme-manager')

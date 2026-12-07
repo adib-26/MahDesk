@@ -25,7 +25,10 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: auth.user.name,
         email: auth.user.email,
+        current_password: '',
     });
+
+    const emailChanged = data.email.toLowerCase() !== auth.user.email.toLowerCase();
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -74,6 +77,25 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
 
                             <InputError className="mt-2" message={errors.email} />
                         </div>
+
+                        {emailChanged && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="current_password">Current password</Label>
+
+                                <Input
+                                    id="current_password"
+                                    type="password"
+                                    className="mt-1 block w-full"
+                                    value={data.current_password}
+                                    onChange={(e) => setData('current_password', e.target.value)}
+                                    required
+                                    autoComplete="current-password"
+                                    placeholder="Current password"
+                                />
+
+                                <InputError className="mt-2" message={errors.current_password} />
+                            </div>
+                        )}
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
                             <div>

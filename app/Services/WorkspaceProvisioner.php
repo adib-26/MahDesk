@@ -13,9 +13,7 @@ use Illuminate\Support\Facades\Notification;
 
 class WorkspaceProvisioner
 {
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     /**
      * @return array{workspace: Workspace, invitation: WorkspaceInvitation}

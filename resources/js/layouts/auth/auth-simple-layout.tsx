@@ -29,9 +29,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
                         </div>
                     </div>
                     {children}
-                    <p className="text-muted-foreground text-center font-mono text-[11px] tracking-wide">
-                        Support, on the record.
-                    </p>
+                    <p className="text-muted-foreground text-center font-mono text-[11px] tracking-wide">Support, on the record.</p>
                 </div>
             </div>
         </div>

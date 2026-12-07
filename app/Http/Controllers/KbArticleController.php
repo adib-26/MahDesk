@@ -37,6 +37,7 @@ class KbArticleController extends Controller
     public function create(Workspace $workspace): Response
     {
         Gate::authorize('manageKnowledgeBase', $workspace);
+
         return Inertia::render('desk/kb/editor', [
             'article' => null,
             'categories' => $workspace->kbCategories()->orderBy('position')->get(['id', 'name']),

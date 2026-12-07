@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources\V1;
 
-use App\Models\Workspace;
 use App\Authorization\RolePermissions;
 use App\Enums\MemberRole;
+use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 

@@ -1,4 +1,4 @@
-import { AttachmentList, AttachmentPicker, attachmentError, type AttachmentItem, type AttachmentLimits } from '@/components/attachments';
+import { attachmentError, AttachmentList, AttachmentPicker, type AttachmentItem, type AttachmentLimits } from '@/components/attachments';
 import { ChannelBadge, PriorityBadge, StatusBadge, TagChip } from '@/components/desk-badges';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
     const workspace = currentWorkspace!;
     const category = ticket.category ?? 'general';
 
-    const update = (payload: Record<string, unknown>) => {
+    const update = (payload: Record<string, string | number | boolean | number[] | null>) => {
         router.patch(deskRoute('desk.tickets.update', workspace, { ticket: ticket.id }), payload, { preserveScroll: true });
     };
 
@@ -52,7 +52,7 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
             ]}
         >
             <Head title={`#${ticket.number} ${ticket.subject}`} />
-            <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_320px] md:p-6">
+            <div className="grid gap-6 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -89,7 +89,7 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                                     </span>
                                     <span>{relativeTime(message.created_at)}</span>
                                 </div>
-                                <p className="whitespace-pre-wrap text-sm">{message.body}</p>
+                                <p className="text-sm whitespace-pre-wrap">{message.body}</p>
                                 <AttachmentList
                                     attachments={message.attachments?.map(
                                         (file): AttachmentItem => ({
@@ -112,10 +112,20 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                         <CardContent>
                             <form onSubmit={submitReply} className="flex flex-col gap-3">
                                 <div className="flex gap-2">
-                                    <Button type="button" size="sm" variant={reply.data.kind === 'reply' ? 'default' : 'outline'} onClick={() => reply.setData('kind', 'reply')}>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={reply.data.kind === 'reply' ? 'default' : 'outline'}
+                                        onClick={() => reply.setData('kind', 'reply')}
+                                    >
                                         Public reply
                                     </Button>
-                                    <Button type="button" size="sm" variant={reply.data.kind === 'note' ? 'default' : 'outline'} onClick={() => reply.setData('kind', 'note')}>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={reply.data.kind === 'note' ? 'default' : 'outline'}
+                                        onClick={() => reply.setData('kind', 'note')}
+                                    >
                                         Internal note
                                     </Button>
                                 </div>
@@ -135,7 +145,10 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                                     <div className="grid flex-1 gap-2">
                                         <Label>Also set status</Label>
-                                        <Select value={reply.data.status || 'keep'} onValueChange={(value) => reply.setData('status', value === 'keep' ? '' : value)}>
+                                        <Select
+                                            value={reply.data.status || 'keep'}
+                                            onValueChange={(value) => reply.setData('status', value === 'keep' ? '' : value)}
+                                        >
                                             <SelectTrigger>
                                                 <SelectValue />
                                             </SelectTrigger>
@@ -215,7 +228,10 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                                 </Select>
                             </Field>
                             <Field label="Assignee">
-                                <Select value={ticket.assignee_id ? String(ticket.assignee_id) : 'none'} onValueChange={(value) => update({ assignee_id: value === 'none' ? null : Number(value) })}>
+                                <Select
+                                    value={ticket.assignee_id ? String(ticket.assignee_id) : 'none'}
+                                    onValueChange={(value) => update({ assignee_id: value === 'none' ? null : Number(value) })}
+                                >
                                     <SelectTrigger>
                                         <SelectValue />
                                     </SelectTrigger>
@@ -240,15 +256,16 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                             <CardTitle>Customer</CardTitle>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-1 text-sm">
-                            <Link href={deskRoute('desk.contacts.show', workspace, { contact: ticket.contact_id })} className="font-medium hover:underline">
+                            <Link
+                                href={deskRoute('desk.contacts.show', workspace, { contact: ticket.contact_id })}
+                                className="font-medium hover:underline"
+                            >
                                 {ticket.contact?.name}
                             </Link>
                             <p className="text-muted-foreground">{ticket.contact?.email}</p>
                             {ticket.contact?.company && <p>{ticket.contact.company}</p>}
                             <p className="text-muted-foreground text-xs">{contactTicketCount} tickets on file</p>
-                            {ticket.satisfaction_rating ? (
-                                <p className="text-xs">Customer rating {ticket.satisfaction_rating} / 5</p>
-                            ) : null}
+                            {ticket.satisfaction_rating ? <p className="text-xs">Customer rating {ticket.satisfaction_rating} / 5</p> : null}
                         </CardContent>
                     </Card>
 
@@ -267,7 +284,8 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                             </p>
                             {ticket.sla_policy && (
                                 <p className="text-muted-foreground text-xs">
-                                    Targets {formatMinutes(ticket.sla_policy.first_response_minutes)} / {formatMinutes(ticket.sla_policy.resolution_minutes)}
+                                    Targets {formatMinutes(ticket.sla_policy.first_response_minutes)} /{' '}
+                                    {formatMinutes(ticket.sla_policy.resolution_minutes)}
                                 </p>
                             )}
                         </CardContent>
@@ -279,7 +297,11 @@ export default function TicketShow({ ticket, agents, workspaceTags, contactTicke
                         </CardHeader>
                         <CardContent className="flex flex-col gap-3">
                             <div className="flex flex-wrap gap-1">
-                                {ticket.tags?.length ? ticket.tags.map((tag) => <TagChip key={tag.id} tag={tag} />) : <p className="text-muted-foreground text-sm">No tags</p>}
+                                {ticket.tags?.length ? (
+                                    ticket.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)
+                                ) : (
+                                    <p className="text-muted-foreground text-sm">No tags</p>
+                                )}
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {workspaceTags.map((tag) => {

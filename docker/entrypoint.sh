@@ -18,7 +18,10 @@ php artisan migrate --force
 
 user_count="$(php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo Illuminate\Support\Facades\DB::table("users")->count();')"
 
-if [ "${user_count}" = "0" ]; then
+# Demo accounts use the password "password", including a super admin.
+# Seed only when SEED_DEMO=true. Compose sets that for local use.
+# A production boot with an empty database must not create those accounts.
+if [ "${user_count}" = "0" ] && [ "${SEED_DEMO:-false}" = "true" ]; then
     php artisan db:seed --force
 fi
 

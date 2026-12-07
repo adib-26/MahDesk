@@ -18,9 +18,7 @@ use Inertia\Response;
 
 class MemberController extends Controller
 {
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     public function index(Workspace $workspace): Response
     {
@@ -112,6 +110,10 @@ class MemberController extends Controller
             return back()->withErrors(['role' => 'The workspace owner role cannot be changed.']);
         }
 
+        if ($workspace->roleOf($request->user()) === MemberRole::Admin && $workspace->roleOf($member) === MemberRole::Admin) {
+            return back()->withErrors(['role' => 'Admins cannot change another admin. Ask an owner.']);
+        }
+
         if ($member->id === $request->user()->id) {
             return back()->withErrors(['role' => 'You cannot change your own role.']);
         }
@@ -155,6 +157,8 @@ class MemberController extends Controller
             return back()->withErrors(['role' => 'You cannot remove yourself.']);
         }
 
+        $workspace->contacts()->where('user_id', $member->id)->update(['user_id' => null]);
+        $member->teams()->where('teams.workspace_id', $workspace->id)->detach();
         $workspace->members()->detach($member->id);
         $workspace->tickets()->where('assignee_id', $member->id)->update(['assignee_id' => null]);
 

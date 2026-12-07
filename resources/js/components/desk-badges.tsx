@@ -29,7 +29,11 @@ export function PriorityBadge({ priority }: { priority: TicketPriority }) {
 }
 
 export function ChannelBadge({ channel }: { channel: TicketChannel }) {
-    return <Badge variant="outline" className={cn(stamp, 'text-muted-foreground')}>{CHANNEL_LABELS[channel]}</Badge>;
+    return (
+        <Badge variant="outline" className={cn(stamp, 'text-muted-foreground')}>
+            {CHANNEL_LABELS[channel]}
+        </Badge>
+    );
 }
 
 export function TagChip({ tag }: { tag: Tag }) {

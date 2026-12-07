@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { deskRoute, relativeTime } from '@/lib/desk';
@@ -54,21 +55,23 @@ export default function EmailInbox({ emails, inboundAddress }: Props) {
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-3">
                                     {email.body ? (
-                                        <p className="whitespace-pre-wrap text-sm">{email.body}</p>
-                                    ) : email.html ? (
-                                        <p className="text-muted-foreground text-sm">This email contains HTML content. Open the linked ticket to view the processed message.</p>
+                                        <p className="text-sm whitespace-pre-wrap">{email.body}</p>
                                     ) : (
                                         <p className="text-muted-foreground text-sm">No message body.</p>
                                     )}
                                     {email.status_reason && <p className="text-muted-foreground text-xs">{email.status_reason}</p>}
                                     {email.ticket && (
-                                        <Link className="text-sm font-medium underline" href={deskRoute('desk.tickets.show', workspace, { ticket: email.ticket.id })}>
+                                        <Link
+                                            className="text-sm font-medium underline"
+                                            href={deskRoute('desk.tickets.show', workspace, { ticket: email.ticket.id })}
+                                        >
                                             View ticket #{email.ticket.number}
                                         </Link>
                                     )}
                                 </CardContent>
                             </Card>
                         ))}
+                        <Pagination collection={emails} />
                     </div>
                 )}
             </div>

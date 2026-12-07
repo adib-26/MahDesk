@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MemberRole;
+use App\Enums\Permission;
 use App\Enums\TicketCategory;
 use App\Enums\TicketChannel;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Models\AutomationRule;
 use App\Models\AutomationRuleRun;
-use App\Enums\Permission;
 use App\Models\Workspace;
 use App\Services\AutomationEngine;
 use Illuminate\Http\RedirectResponse;
@@ -22,9 +22,7 @@ use Inertia\Response;
 
 class AutomationRuleController extends Controller
 {
-    public function __construct(private AutomationEngine $automationEngine)
-    {
-    }
+    public function __construct(private AutomationEngine $automationEngine) {}
 
     public function index(Workspace $workspace): Response
     {

@@ -39,7 +39,10 @@ export default function KnowledgeBaseEditor({ article, categories }: Props) {
         <AppLayout
             breadcrumbs={[
                 { title: 'Knowledge base', href: deskRoute('desk.kb.index', workspace) },
-                { title: article ? article.title : 'New article', href: article ? deskRoute('desk.kb.edit', workspace, { article: article.id }) : deskRoute('desk.kb.create', workspace) },
+                {
+                    title: article ? article.title : 'New article',
+                    href: article ? deskRoute('desk.kb.edit', workspace, { article: article.id }) : deskRoute('desk.kb.create', workspace),
+                },
             ]}
         >
             <Head title={article ? `Edit ${article.title}` : 'New article'} />
@@ -106,7 +109,12 @@ export default function KnowledgeBaseEditor({ article, categories }: Props) {
                 </div>
                 <div className="grid gap-2">
                     <Label>Body</Label>
-                    <Textarea className="min-h-[320px]" value={form.data.body} onChange={(event) => form.setData('body', event.target.value)} required />
+                    <Textarea
+                        className="min-h-[320px]"
+                        value={form.data.body}
+                        onChange={(event) => form.setData('body', event.target.value)}
+                        required
+                    />
                     <InputError message={form.errors.body} />
                 </div>
                 <Button type="submit" disabled={form.processing || categories.length === 0}>

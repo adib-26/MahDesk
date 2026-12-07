@@ -48,11 +48,19 @@ class ContactPolicy
 
     public function update(User $user, Contact $contact): bool
     {
-        return $this->create($user, $contact->workspace);
+        return $this->view($user, $contact) && $this->create($user, $contact->workspace);
     }
 
     public function delete(User $user, Contact $contact): bool
     {
-        return $this->create($user, $contact->workspace);
+        if (! $this->create($user, $contact->workspace)) {
+            return false;
+        }
+
+        if (! $contact->tickets()->exists()) {
+            return true;
+        }
+
+        return RolePermissions::allows($contact->workspace->roleOf($user), Permission::DeleteTickets);
     }
 }

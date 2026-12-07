@@ -14,9 +14,7 @@ export default function AppLogo() {
                 <span className="font-display truncate text-base leading-tight font-semibold tracking-tight">
                     {currentWorkspace?.name ?? 'MahbubDesk'}
                 </span>
-                <span className="stamp-label text-muted-foreground truncate text-[9px]">
-                    {currentWorkspace ? 'Workspace' : 'Support ledger'}
-                </span>
+                <span className="stamp-label text-muted-foreground truncate text-[9px]">{currentWorkspace ? 'Workspace' : 'Support ledger'}</span>
             </div>
         </>
     );

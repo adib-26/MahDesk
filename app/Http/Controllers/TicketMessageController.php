@@ -15,9 +15,7 @@ use Illuminate\Validation\Rule;
 
 class TicketMessageController extends Controller
 {
-    public function __construct(private TicketService $tickets)
-    {
-    }
+    public function __construct(private TicketService $tickets) {}
 
     public function store(Request $request, Workspace $workspace, Ticket $ticket): RedirectResponse
     {

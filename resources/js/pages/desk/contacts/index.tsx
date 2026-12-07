@@ -57,7 +57,12 @@ export default function ContactsIndex({ contacts, filters }: Props) {
                                     <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required />
                                 </Field>
                                 <Field label="Email" error={form.errors.email}>
-                                    <Input type="email" value={form.data.email} onChange={(event) => form.setData('email', event.target.value)} required />
+                                    <Input
+                                        type="email"
+                                        value={form.data.email}
+                                        onChange={(event) => form.setData('email', event.target.value)}
+                                        required
+                                    />
                                 </Field>
                                 <Field label="Phone" error={form.errors.phone}>
                                     <Input value={form.data.phone} onChange={(event) => form.setData('phone', event.target.value)} />
@@ -81,7 +86,11 @@ export default function ContactsIndex({ contacts, filters }: Props) {
                     defaultValue={filters.q}
                     onKeyDown={(event) =>
                         event.key === 'Enter' &&
-                        router.get(deskRoute('desk.contacts.index', workspace), { q: event.currentTarget.value }, { preserveState: true, replace: true })
+                        router.get(
+                            deskRoute('desk.contacts.index', workspace),
+                            { q: event.currentTarget.value },
+                            { preserveState: true, replace: true },
+                        )
                     }
                 />
 
@@ -99,7 +108,10 @@ export default function ContactsIndex({ contacts, filters }: Props) {
                             {contacts.data.map((contact) => (
                                 <tr key={contact.id} className="hover:bg-muted/40 border-t">
                                     <td className="px-4 py-3">
-                                        <Link href={deskRoute('desk.contacts.show', workspace, { contact: contact.id })} className="font-medium hover:underline">
+                                        <Link
+                                            href={deskRoute('desk.contacts.show', workspace, { contact: contact.id })}
+                                            className="font-medium hover:underline"
+                                        >
                                             {contact.name}
                                         </Link>
                                     </td>

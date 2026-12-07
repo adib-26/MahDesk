@@ -2,10 +2,10 @@
 
 namespace App\Notifications;
 
-use App\Support\MailText;
 use App\Models\AutomationRule;
 use App\Models\Ticket;
 use App\Notifications\Concerns\StoresTicketNotification;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;

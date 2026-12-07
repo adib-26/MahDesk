@@ -20,12 +20,14 @@ interface Props {
     statusCounts: Record<string, number>;
     agents: { id: number; name: string }[];
     tags: Tag[];
-    contacts: Contact[];
+    contacts?: Contact[];
+    teams?: { id: number; name: string }[];
+    canCreateTickets: boolean;
 }
 
 const statuses: Array<TicketStatus | 'all'> = ['all', 'open', 'pending', 'on_hold', 'resolved', 'closed'];
 
-export default function TicketsIndex({ tickets, filters, statusCounts, agents, tags, contacts }: Props) {
+export default function TicketsIndex({ tickets, filters, statusCounts, agents, tags, contacts = [], teams = [], canCreateTickets }: Props) {
     const { currentWorkspace } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
     const [open, setOpen] = useState(false);
@@ -34,7 +36,7 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
         router.get(
             deskRoute('desk.tickets.index', workspace),
             { ...filters, ...next, ...(next.status ? { view: undefined } : {}) },
-            { preserveState: true, replace: true },
+            { preserveState: true, replace: true, only: ['tickets', 'filters', 'statusCounts'] },
         );
     };
 
@@ -54,20 +56,30 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
                         <h1 className="font-display mt-1 text-3xl font-semibold tracking-tight">Tickets</h1>
                         <p className="text-muted-foreground mt-1 text-sm">Triage, assign, and resolve customer requests.</p>
                     </div>
-                    <Dialog open={open} onOpenChange={setOpen}>
-                        <DialogTrigger asChild>
-                            <Button>
-                                <Plus /> New ticket
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-h-[90vh] overflow-y-auto">
-                            <DialogHeader>
-                                <DialogTitle>Create ticket</DialogTitle>
-                                <DialogDescription>Log a request from an existing customer or create one inline.</DialogDescription>
-                            </DialogHeader>
-                            <CreateTicketForm contacts={contacts} agents={agents} onCreated={() => setOpen(false)} />
-                        </DialogContent>
-                    </Dialog>
+                    {canCreateTickets && (
+                        <Dialog
+                            open={open}
+                            onOpenChange={(next) => {
+                                setOpen(next);
+                                if (next) {
+                                    router.reload({ only: ['contacts', 'teams'] });
+                                }
+                            }}
+                        >
+                            <DialogTrigger asChild>
+                                <Button>
+                                    <Plus /> New ticket
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-h-[90vh] overflow-y-auto">
+                                <DialogHeader>
+                                    <DialogTitle>Create ticket</DialogTitle>
+                                    <DialogDescription>Log a request from an existing customer or create one inline.</DialogDescription>
+                                </DialogHeader>
+                                <CreateTicketForm contacts={contacts} agents={agents} teams={teams} onCreated={() => setOpen(false)} />
+                            </DialogContent>
+                        </Dialog>
+                    )}
                 </div>
 
                 {filters.view && viewLabel[filters.view] && (
@@ -83,9 +95,17 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
 
                 <div className="flex flex-wrap gap-2">
                     {statuses.map((status) => {
-                        const count = status === 'all' ? Object.values(statusCounts).reduce((sum, value) => sum + Number(value), 0) : Number(statusCounts[status] ?? 0);
+                        const count =
+                            status === 'all'
+                                ? Object.values(statusCounts).reduce((sum, value) => sum + Number(value), 0)
+                                : Number(statusCounts[status] ?? 0);
                         return (
-                            <Button key={status} size="sm" variant={filters.status === status ? 'default' : 'outline'} onClick={() => apply({ status })}>
+                            <Button
+                                key={status}
+                                size="sm"
+                                variant={filters.status === status ? 'default' : 'outline'}
+                                onClick={() => apply({ status })}
+                            >
                                 {status === 'all' ? 'All' : STATUS_LABELS[status]} ({count})
                             </Button>
                         );
@@ -93,7 +113,11 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
                 </div>
 
                 <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-                    <Input placeholder="Search subject, #, or customer" defaultValue={filters.q} onKeyDown={(event) => event.key === 'Enter' && apply({ q: event.currentTarget.value })} />
+                    <Input
+                        placeholder="Search subject, #, or customer"
+                        defaultValue={filters.q}
+                        onKeyDown={(event) => event.key === 'Enter' && apply({ q: event.currentTarget.value })}
+                    />
                     <Select value={filters.priority ?? 'any'} onValueChange={(value) => apply({ priority: value === 'any' ? undefined : value })}>
                         <SelectTrigger>
                             <SelectValue placeholder="Priority" />
@@ -181,14 +205,15 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
                             {tickets.data.map((ticket) => (
                                 <tr key={ticket.id} className="hover:bg-muted/40 border-t">
                                     <td className="px-4 py-3">
-                                        <Link href={deskRoute('desk.tickets.show', workspace, { ticket: ticket.id })} className="font-medium hover:underline">
+                                        <Link
+                                            href={deskRoute('desk.tickets.show', workspace, { ticket: ticket.id })}
+                                            className="font-medium hover:underline"
+                                        >
                                             <span className="text-stamp font-mono text-xs">#{ticket.number}</span> {ticket.subject}
                                         </Link>
                                         <div className="mt-1 flex flex-wrap items-center gap-1">
                                             <ChannelBadge channel={ticket.channel} />
-                                            {ticket.tags?.map((tag) => (
-                                                <TagChip key={tag.id} tag={tag} />
-                                            ))}
+                                            {ticket.tags?.map((tag) => <TagChip key={tag.id} tag={tag} />)}
                                             {(ticket.first_response_breached || ticket.resolution_breached) && (
                                                 <span className="text-xs text-red-600">SLA breached</span>
                                             )}
@@ -221,10 +246,12 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
 function CreateTicketForm({
     contacts,
     agents,
+    teams,
     onCreated,
 }: {
     contacts: Contact[];
     agents: { id: number; name: string }[];
+    teams: { id: number; name: string }[];
     onCreated: () => void;
 }) {
     const { currentWorkspace } = usePage<SharedData>().props;
@@ -234,6 +261,7 @@ function CreateTicketForm({
         priority: 'normal' as TicketPriority,
         channel: 'web' as TicketChannel,
         category: 'general' as TicketCategory,
+        team_id: '',
         assignee_id: '',
         contact_id: '',
         contact_name: '',
@@ -244,6 +272,7 @@ function CreateTicketForm({
         event.preventDefault();
         form.transform((data) => ({
             ...data,
+            team_id: data.team_id || teams[0]?.id || null,
             assignee_id: data.assignee_id || null,
             contact_id: data.contact_id || null,
         }));
@@ -343,14 +372,43 @@ function CreateTicketForm({
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="contact_name">Customer name</Label>
-                        <Input id="contact_name" value={form.data.contact_name} onChange={(event) => form.setData('contact_name', event.target.value)} />
+                        <Input
+                            id="contact_name"
+                            value={form.data.contact_name}
+                            onChange={(event) => form.setData('contact_name', event.target.value)}
+                        />
                         <InputError message={form.errors.contact_name} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="contact_email">Customer email</Label>
-                        <Input id="contact_email" type="email" value={form.data.contact_email} onChange={(event) => form.setData('contact_email', event.target.value)} />
+                        <Input
+                            id="contact_email"
+                            type="email"
+                            value={form.data.contact_email}
+                            onChange={(event) => form.setData('contact_email', event.target.value)}
+                        />
                         <InputError message={form.errors.contact_email} />
                     </div>
+                </div>
+            )}
+            {teams.length > 1 && (
+                <div className="grid gap-2">
+                    <Label>Team</Label>
+                    <Select value={form.data.team_id || String(teams[0].id)} onValueChange={(value) => form.setData('team_id', value)}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Team" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                {teams.map((team) => (
+                                    <SelectItem key={team.id} value={String(team.id)}>
+                                        {team.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <InputError message={form.errors.team_id} />
                 </div>
             )}
             <div className="grid gap-2">

@@ -13,6 +13,9 @@ class TicketMessage extends Model
 
     protected $fillable = ['ticket_id', 'author_id', 'kind', 'is_from_contact', 'body', 'meta', 'message_id'];
 
+    /** A new reply should move the ticket up a queue sorted by recency. */
+    protected $touches = ['ticket'];
+
     protected function casts(): array
     {
         return [

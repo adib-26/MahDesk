@@ -51,7 +51,7 @@ export default function InvitationShow({
                 </p>
             ) : authenticatedEmail && emailMatches ? (
                 <form onSubmit={submit} className="flex flex-col gap-4">
-                    <InputError message={form.errors.email} />
+                    <InputError message={(form.errors as Record<string, string | undefined>).email} />
                     <Button type="submit" disabled={form.processing}>
                         Join workspace
                     </Button>

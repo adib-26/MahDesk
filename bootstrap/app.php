@@ -1,12 +1,17 @@
 <?php
 
+use App\Http\Middleware\EnsureOrganizationMember;
+use App\Http\Middleware\EnsureWorkspaceAccess;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -17,14 +22,34 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(SecurityHeaders::class);
 
-        // Behind a load balancer or reverse proxy that terminates TLS, list its
-        // addresses (or "*") in TRUSTED_PROXIES so HTTPS detection, HSTS and
-        // client IPs (used by rate limits) are correct.
-        if ($proxies = env('TRUSTED_PROXIES')) {
-            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
-        }
+        // Proxies are read from config/trustedproxy.php on each request.
+        // Calling env() here runs before .env is loaded, so it always saw null.
+        // Hosts are the APP_URL host plus TRUSTED_HOSTS. Subdomains are not
+        // implied, so a forged Host header cannot rewrite password-reset links.
+        $middleware->trustHosts(at: function () {
+            $hosts = [];
+
+            foreach (config('app.trusted_hosts', []) as $host) {
+                if (is_string($host) && $host !== '') {
+                    $hosts[] = '^'.preg_quote($host, '/').'$';
+                }
+            }
+
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+            if (is_string($appHost) && $appHost !== '') {
+                $hosts[] = '^'.preg_quote($appHost, '/').'$';
+            }
+
+            return array_values(array_unique($hosts));
+        }, subdomains: false);
+
+        // Membership is decided before child records (tickets, contacts) are
+        // resolved, so a guessed id cannot be distinguished from a missing one.
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureWorkspaceAccess::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureOrganizationMember::class);
 
         $middleware->statefulApi();
         $middleware->authenticateSessions();
@@ -35,9 +60,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'workspace' => \App\Http\Middleware\EnsureWorkspaceAccess::class,
-            'api.organization' => \App\Http\Middleware\EnsureOrganizationMember::class,
-            'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
+            'workspace' => EnsureWorkspaceAccess::class,
+            'api.organization' => EnsureOrganizationMember::class,
+            'abilities' => CheckAbilities::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
@@ -53,7 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        $exceptions->respond(function ($response, \Throwable $e, Request $request) {
+        $exceptions->respond(function ($response, Throwable $e, Request $request) {
             if ($request->is('api/*') || $request->expectsJson() && ! $request->header('X-Inertia')) {
                 return $response;
             }

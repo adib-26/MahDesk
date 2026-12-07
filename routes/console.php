@@ -18,3 +18,5 @@ Schedule::command('desk:poll-testmail')
 Schedule::command('desk:run-automations')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('sanctum:prune-expired --hours=24')->daily();

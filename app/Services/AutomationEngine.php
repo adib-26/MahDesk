@@ -9,6 +9,7 @@ use App\Enums\TicketStatus;
 use App\Models\AutomationRule;
 use App\Models\AutomationRuleRun;
 use App\Models\Tag;
+use App\Models\Team;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Workspace;
@@ -24,6 +25,14 @@ class AutomationEngine
     public const EVENT_TICKET_UPDATED = 'ticket_updated';
 
     public const EVENT_TICKET_ESCALATION = 'ticket_escalation';
+
+    /** @var array<int, Collection<int, User>> */
+    private array $memberCache = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $pendingRuns = [];
+
+    private bool $deferRuns = false;
 
     public const EVENTS = [
         self::EVENT_TICKET_CREATED,
@@ -71,9 +80,7 @@ class AutomationEngine
         'add_note',
     ];
 
-    public function __construct(private SlaService $slaService)
-    {
-    }
+    public function __construct(private SlaService $slaService) {}
 
     /**
      * Run all active rules for the given event against the ticket.
@@ -133,12 +140,7 @@ class AutomationEngine
             $summary = sprintf('Automation "%s" applied: %s', $rule->name, implode(', ', $applied));
             $ticket->logEvent($summary, null, ['rule_id' => $rule->id, 'event' => $event, 'actions' => $applied]);
 
-            AutomationRuleRun::create([
-                'automation_rule_id' => $rule->id,
-                'ticket_id' => $ticket->id,
-                'event' => $event,
-                'actions' => $applied,
-            ]);
+            $this->recordRun($rule->id, $ticket->id, $event, $applied);
 
             $triggered[] = $summary;
         }
@@ -207,6 +209,7 @@ class AutomationEngine
             ->with(['workspace', 'contact', 'team', 'assignee'])
             ->chunkById(200, function ($tickets) use ($rulesByWorkspace, $allRules, &$evaluated, &$triggeredCount, &$summaries) {
                 $alreadyRan = $this->recordedRuns($allRules, $tickets->pluck('id'));
+                $this->deferRuns = true;
 
                 foreach ($tickets as $ticket) {
                     $evaluated++;
@@ -223,6 +226,9 @@ class AutomationEngine
                         array_push($summaries, ...$applied);
                     }
                 }
+
+                $this->flushRuns();
+                $this->deferRuns = false;
             });
 
         return [
@@ -480,8 +486,22 @@ class AutomationEngine
                 $summary = $item['summary'] ?? $defaultSummary;
 
                 if ($target !== null && filter_var($target, FILTER_VALIDATE_EMAIL)) {
+                    $address = Str::lower($target);
+                    $allowed = $ticket->workspace->contacts()->whereRaw('lower(email) = ?', [$address])->exists()
+                        || $ticket->workspace->members()->whereRaw('lower(users.email) = ?', [$address])->exists();
+
+                    if (! $allowed) {
+                        $applied[] = 'notification skipped (address is outside this workspace)';
+
+                        continue;
+                    }
+
                     Notification::route('mail', $target)
                         ->notify(new AutomationRuleNotification($ticket, $rule, $summary));
+                    app(AuditLogger::class)->record('automation.email_sent', null, $ticket->workspace, $ticket, [
+                        'rule_id' => $rule->id,
+                        'email' => $address,
+                    ]);
                     $applied[] = "notification sent ({$target})";
 
                     continue;
@@ -506,7 +526,7 @@ class AutomationEngine
         return $applied;
     }
 
-    private function resolveTeam(Workspace $workspace, string $value): ?\App\Models\Team
+    private function resolveTeam(Workspace $workspace, string $value): ?Team
     {
         if ($value === '') {
             return null;
@@ -523,32 +543,30 @@ class AutomationEngine
 
     private function resolveEscalationManager(Ticket $ticket, string $value): ?User
     {
-        $workspace = $ticket->workspace;
+        $members = $this->workspaceMembers($ticket->workspace);
+        $role = fn (User $user) => (string) $user->pivot->role;
 
         if ($value !== '' && $value !== 'auto' && ctype_digit($value)) {
-            $specific = $workspace->members()
-                ->wherePivotIn('role', [MemberRole::Owner->value, MemberRole::Admin->value, MemberRole::Manager->value])
-                ->where('users.id', (int) $value)
-                ->first();
+            $specific = $members->first(fn (User $user) => (int) $user->id === (int) $value
+                && in_array($role($user), [MemberRole::Owner->value, MemberRole::Admin->value, MemberRole::Manager->value], true));
             if ($specific) {
                 return $specific;
             }
         }
 
         if ($ticket->team_id !== null) {
-            $teamManager = $workspace->members()
-                ->wherePivot('role', MemberRole::Manager->value)
-                ->whereHas('teams', fn ($q) => $q->where('teams.id', $ticket->team_id))
-                ->orderBy('users.id')
+            $teamManager = $members
+                ->filter(fn (User $user) => $role($user) === MemberRole::Manager->value && $user->teams->contains('id', $ticket->team_id))
+                ->sortBy('id')
                 ->first();
             if ($teamManager) {
                 return $teamManager;
             }
         }
 
-        return $workspace->members()->wherePivot('role', MemberRole::Manager->value)->orderBy('users.id')->first()
-            ?? $workspace->members()->wherePivot('role', MemberRole::Admin->value)->orderBy('users.id')->first()
-            ?? $workspace->members()->wherePivot('role', MemberRole::Owner->value)->orderBy('users.id')->first();
+        return $members->first(fn (User $user) => $role($user) === MemberRole::Manager->value)
+            ?? $members->first(fn (User $user) => $role($user) === MemberRole::Admin->value)
+            ?? $members->first(fn (User $user) => $role($user) === MemberRole::Owner->value);
     }
 
     /**
@@ -556,20 +574,22 @@ class AutomationEngine
      */
     private function resolveNotificationRecipients(Ticket $ticket, string $target): Collection
     {
-        $workspace = $ticket->workspace;
-        $staff = fn () => $workspace->members()->wherePivotIn('role', MemberRole::staffValues());
+        $members = $this->workspaceMembers($ticket->workspace);
+        $role = fn (User $user) => (string) $user->pivot->role;
+        $isStaff = fn (User $user) => in_array($role($user), MemberRole::staffValues(), true);
+        $onTeam = fn (User $user) => $ticket->team_id !== null && $user->teams->contains('id', $ticket->team_id);
 
         return match ($target) {
             'assignee' => $ticket->assignee
                 ? collect([$ticket->assignee])
                 : $this->resolveNotificationRecipients($ticket, 'assigned_team'),
             'assigned_team' => $ticket->team_id !== null
-                ? $staff()->whereHas('teams', fn ($q) => $q->where('teams.id', $ticket->team_id))->get()
-                : $workspace->members()->wherePivotIn('role', [MemberRole::Owner->value, MemberRole::Admin->value, MemberRole::Manager->value])->get(),
-            'managers' => $this->managersOrFallback($workspace),
-            'admins' => $workspace->members()->wherePivotIn('role', [MemberRole::Owner->value, MemberRole::Admin->value])->get(),
+                ? $members->filter(fn (User $user) => $isStaff($user) && $onTeam($user))->values()
+                : $members->filter(fn (User $user) => in_array($role($user), [MemberRole::Owner->value, MemberRole::Admin->value, MemberRole::Manager->value], true))->values(),
+            'managers' => $this->managersOrFallback($ticket->workspace),
+            'admins' => $members->filter(fn (User $user) => in_array($role($user), [MemberRole::Owner->value, MemberRole::Admin->value], true))->values(),
             default => ctype_digit($target)
-                ? $staff()->where('users.id', (int) $target)->get()
+                ? $members->filter(fn (User $user) => $isStaff($user) && (int) $user->id === (int) $target)->values()
                 : collect(),
         };
     }
@@ -579,10 +599,58 @@ class AutomationEngine
      */
     private function managersOrFallback(Workspace $workspace): Collection
     {
-        $managers = $workspace->members()->wherePivot('role', MemberRole::Manager->value)->get();
+        $members = $this->workspaceMembers($workspace);
+        $managers = $members
+            ->filter(fn (User $user) => (string) $user->pivot->role === MemberRole::Manager->value)
+            ->values();
 
         return $managers->isNotEmpty()
             ? $managers
-            : $workspace->members()->wherePivotIn('role', [MemberRole::Owner->value, MemberRole::Admin->value])->get();
+            : $members
+                ->filter(fn (User $user) => in_array((string) $user->pivot->role, [MemberRole::Owner->value, MemberRole::Admin->value], true))
+                ->values();
+    }
+
+    /**
+     * One member query per workspace for the life of this engine instance.
+     *
+     * @return Collection<int, User>
+     */
+    private function workspaceMembers(Workspace $workspace): Collection
+    {
+        return $this->memberCache[$workspace->id] ??= $workspace->members()->with('teams:id')->orderBy('users.id')->get();
+    }
+
+    /** @param  list<string>  $actions */
+    private function recordRun(int $ruleId, int $ticketId, string $event, array $actions): void
+    {
+        if ($this->deferRuns) {
+            $this->pendingRuns[] = [
+                'automation_rule_id' => $ruleId,
+                'ticket_id' => $ticketId,
+                'event' => $event,
+                'actions' => json_encode($actions),
+                'created_at' => now(),
+            ];
+
+            return;
+        }
+
+        AutomationRuleRun::create([
+            'automation_rule_id' => $ruleId,
+            'ticket_id' => $ticketId,
+            'event' => $event,
+            'actions' => $actions,
+        ]);
+    }
+
+    private function flushRuns(): void
+    {
+        if ($this->pendingRuns === []) {
+            return;
+        }
+
+        AutomationRuleRun::insert($this->pendingRuns);
+        $this->pendingRuns = [];
     }
 }

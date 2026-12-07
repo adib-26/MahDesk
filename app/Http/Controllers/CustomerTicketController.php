@@ -8,14 +8,12 @@ use App\Models\TicketAttachment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\AnalyticsService;
-use App\Services\TicketAttachmentService;
 use App\Services\TicketService;
 use App\Support\AttachmentLimits;
 use App\Support\AttachmentRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
@@ -24,7 +22,6 @@ use Inertia\Response;
 class CustomerTicketController extends Controller
 {
     public function __construct(
-        private TicketAttachmentService $attachments,
         private TicketService $tickets,
         private AnalyticsService $analytics,
     ) {}
@@ -41,7 +38,7 @@ class CustomerTicketController extends Controller
             ->whereHas('contact', fn (Builder $query) => $query->where('user_id', $user->getKey()))
             ->with('workspace:id,name')
             ->orderByDesc('updated_at')
-            ->get(['id', 'workspace_id', 'number', 'subject', 'status', 'priority', 'created_at', 'updated_at']);
+            ->get(['id', 'workspace_id', 'number', 'subject', 'status', 'priority', 'satisfaction_rating', 'created_at', 'updated_at']);
 
         $ticketGroups = $tickets
             ->groupBy('workspace_id')
@@ -95,10 +92,7 @@ class CustomerTicketController extends Controller
 
         $workspace = $this->customerWorkspaces($user)->findOrFail($validated['workspace_id']);
         $contact = $workspace->contacts()
-            ->where(function (Builder $query) use ($user) {
-                $query->where('user_id', $user->getKey())
-                    ->orWhereRaw('LOWER(email) = ?', [strtolower($user->email)]);
-            })
+            ->where('user_id', $user->getKey())
             ->firstOrFail();
 
         $ticket = $this->tickets->create($workspace, $user, [
@@ -162,6 +156,7 @@ class CustomerTicketController extends Controller
     public function storeReply(Request $request, Ticket $ticket): RedirectResponse
     {
         Gate::authorize('reply', $ticket);
+        abort_unless($ticket->isOwnedByCustomer($request->user()), 403);
 
         $validator = Validator::make($request->all(), [
             'body' => ['required', 'string', 'max:10000'],
@@ -170,16 +165,14 @@ class CustomerTicketController extends Controller
         $validator->after(fn ($v) => AttachmentRules::checkTotalSize($v, $request->file('attachments')));
         $validated = $validator->validate();
 
-        DB::transaction(function () use ($ticket, $request, $validated) {
-            $message = $ticket->messages()->create([
-                'author_id' => $request->user()->getKey(),
-                'kind' => 'reply',
-                'is_from_contact' => true,
-                'body' => $validated['body'],
-            ]);
-
-            $this->attachments->store($message, $validated['attachments'] ?? [], $request->user());
-        });
+        $this->tickets->addMessage(
+            $request->user(),
+            $ticket,
+            'reply',
+            $validated['body'],
+            fromCustomer: true,
+            files: $validated['attachments'] ?? [],
+        );
 
         return back()->with('success', 'Reply sent.');
     }
@@ -226,10 +219,7 @@ class CustomerTicketController extends Controller
     private function customerWorkspaces(User $user): Builder
     {
         return Workspace::query()
-            ->whereHas('contacts', function (Builder $query) use ($user) {
-                $query->where('user_id', $user->getKey())
-                    ->orWhereRaw('LOWER(email) = ?', [strtolower($user->email)]);
-            })
+            ->whereHas('contacts', fn (Builder $query) => $query->where('user_id', $user->getKey()))
             ->orderBy('name');
     }
 }

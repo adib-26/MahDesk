@@ -36,7 +36,9 @@ export default function PlatformWorkspaces({ workspaces }: { workspaces: Platfor
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-6">
                 <div>
                     <h1 className="font-display text-3xl font-semibold tracking-tight">Organizations</h1>
-                    <p className="text-muted-foreground text-sm">Create tenants and invite their organization owners. Super admins stay outside workspace membership.</p>
+                    <p className="text-muted-foreground text-sm">
+                        Create tenants and invite their organization owners. Super admins stay outside workspace membership.
+                    </p>
                 </div>
 
                 <Card>
@@ -100,7 +102,10 @@ export default function PlatformWorkspaces({ workspaces }: { workspaces: Platfor
                             <p className="text-muted-foreground text-sm">No organizations yet.</p>
                         ) : (
                             workspaces.map((workspace) => (
-                                <div key={workspace.id} className="flex flex-col justify-between gap-3 rounded-lg border p-3 md:flex-row md:items-center">
+                                <div
+                                    key={workspace.id}
+                                    className="flex flex-col justify-between gap-3 rounded-lg border p-3 md:flex-row md:items-center"
+                                >
                                     <div>
                                         <p className="font-medium">{workspace.name}</p>
                                         <p className="text-muted-foreground text-xs">

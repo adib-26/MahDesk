@@ -13,13 +13,20 @@ class TwoFactorAuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function signedIn(User $user): static
+    {
+        return $this->actingAs($user)->withSession([
+            'auth.password_confirmed_at' => time(),
+        ]);
+    }
+
     public function test_user_can_begin_setup_and_only_the_pending_setup_exposes_a_secret(): void
     {
         $user = User::factory()->create();
         $pendingSecret = null;
 
         $response = $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->post(route('two-factor.start'));
 
         $response
@@ -33,7 +40,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertIsString($pendingSecret);
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->get(route('two-factor.edit'), $this->inertiaHeaders())
             ->assertOk()
             ->assertJsonPath('component', 'settings/two-factor')
@@ -52,7 +59,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $recoveryCodes = [];
 
         $response = $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->withSession([TwoFactorService::PENDING_SECRET_SESSION_KEY => $secret])
             ->post(route('two-factor.confirm'), ['code' => $code]);
 
@@ -75,13 +82,13 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertTrue(Hash::check(str_replace('-', '', $recoveryCodes[0]), $user->two_factor_recovery_codes[0]));
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->get(route('two-factor.edit'), $this->inertiaHeaders())
             ->assertOk()
             ->assertJsonPath('props.recoveryCodes', $recoveryCodes);
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->get(route('two-factor.edit'), $this->inertiaHeaders())
             ->assertOk()
             ->assertJsonPath('props.recoveryCodes', []);
@@ -99,7 +106,7 @@ class TwoFactorAuthenticationTest extends TestCase
         }
 
         $response = $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->withSession([TwoFactorService::PENDING_SECRET_SESSION_KEY => $secret])
             ->from(route('two-factor.edit'))
             ->post(route('two-factor.confirm'), ['code' => $invalidCode]);
@@ -121,7 +128,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->enableTwoFactor($user);
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->from(route('two-factor.edit'))
             ->delete(route('two-factor.disable'), ['current_password' => 'wrong-password'])
             ->assertSessionHasErrors('current_password')
@@ -130,7 +137,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertTrue($user->fresh()->hasTwoFactorEnabled());
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->delete(route('two-factor.disable'), ['current_password' => 'password'])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('two-factor.edit'));
@@ -149,7 +156,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $oldCodes = $this->enableTwoFactor($user);
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->from(route('two-factor.edit'))
             ->post(route('two-factor.recovery-codes.regenerate'), ['current_password' => 'wrong-password'])
             ->assertSessionHasErrors('current_password')
@@ -160,7 +167,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $newCodes = [];
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->post(route('two-factor.recovery-codes.regenerate'), ['current_password' => 'password'])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('two-factor.edit'))
@@ -174,12 +181,12 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertFalse(Hash::check(str_replace('-', '', $oldCodes[0]), $user->fresh()->two_factor_recovery_codes[0]));
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->get(route('two-factor.edit'), $this->inertiaHeaders())
             ->assertJsonPath('props.recoveryCodes', $newCodes);
 
         $this
-            ->actingAs($user)
+            ->signedIn($user)
             ->get(route('two-factor.edit'), $this->inertiaHeaders())
             ->assertJsonPath('props.recoveryCodes', []);
     }

@@ -48,6 +48,32 @@ class TwoFactorService
     }
 
     /**
+     * Verify a code for an enrolled user and remember the timestep so the same
+     * code cannot be presented again inside the allowed window.
+     */
+    public function consumeCode(User $user, string $code): bool
+    {
+        if (! preg_match('/^\d{6}$/', $code) || $user->two_factor_secret === null) {
+            return false;
+        }
+
+        $timestamp = $this->google2fa->verifyKeyNewer(
+            $user->two_factor_secret,
+            $code,
+            (int) ($user->two_factor_last_timestep ?? 0),
+            1,
+        );
+
+        if ($timestamp === false) {
+            return false;
+        }
+
+        $user->forceFill(['two_factor_last_timestep' => $timestamp])->save();
+
+        return true;
+    }
+
+    /**
      * Generate display-ready recovery codes. Plain-text values must only be shown once.
      *
      * @return list<string>

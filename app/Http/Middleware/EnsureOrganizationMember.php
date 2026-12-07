@@ -20,7 +20,14 @@ class EnsureOrganizationMember
     public function handle(Request $request, Closure $next, ?string $level = null): Response
     {
         $organization = $request->route('organization');
-        abort_unless($organization instanceof Workspace, 404, 'Organization not found.');
+
+        if (! $organization instanceof Workspace) {
+            $organization = is_string($organization)
+                ? Workspace::query()->where('slug', $organization)->first()
+                : null;
+            abort_unless($organization instanceof Workspace, 404, 'Organization not found.');
+            $request->route()->setParameter('organization', $organization);
+        }
 
         $user = $request->user();
 

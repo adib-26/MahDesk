@@ -19,8 +19,10 @@ services:
       MAILPIT_PORT: "1025"
       MAIL_FROM_ADDRESS: hello@example.com
       MAIL_FROM_NAME: MahbubDesk
+      SEED_DEMO: "true"
     volumes:
       - desk-data:/data
+      - desk-storage:/var/www/html/storage/app/private
     depends_on:
       - mailpit
 
@@ -33,3 +35,4 @@ services:
 
 volumes:
   desk-data:
+  desk-storage:

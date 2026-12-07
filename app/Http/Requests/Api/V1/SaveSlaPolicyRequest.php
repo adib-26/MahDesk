@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Enums\TicketPriority;
 use App\Enums\Permission;
+use App\Enums\TicketPriority;
 use Illuminate\Validation\Rule;
 
 class SaveSlaPolicyRequest extends ApiFormRequest

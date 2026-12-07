@@ -1,5 +1,5 @@
-import { Badge } from '@/components/ui/badge';
 import InputError from '@/components/input-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -112,7 +112,9 @@ export default function KnowledgeBaseIndex({ categories, filters }: Props) {
                                 </Button>
                             </CardHeader>
                             <CardContent className="flex flex-col gap-2">
-                                {(category.articles ?? []).length === 0 && <p className="text-muted-foreground text-sm">No articles in this category.</p>}
+                                {(category.articles ?? []).length === 0 && (
+                                    <p className="text-muted-foreground text-sm">No articles in this category.</p>
+                                )}
                                 {category.articles?.map((article) => (
                                     <Link
                                         key={article.id}

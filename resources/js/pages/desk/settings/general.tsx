@@ -12,13 +12,24 @@ import { FormEventHandler, useState } from 'react';
 
 interface Props {
     isOwner: boolean;
-    email: { inboundAddress: string; supportEmail: string | null; provider: string; configured: boolean };
+    email: {
+        inboundAddress: string;
+        supportEmail: string | null;
+        supportEmailVerified: boolean;
+        helpCenterPublic: boolean;
+        provider: string;
+        configured: boolean;
+    };
 }
 
 export default function WorkspaceGeneral({ isOwner, email }: Props) {
     const { currentWorkspace } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
-    const form = useForm({ name: workspace.name, support_email: email.supportEmail ?? '' });
+    const form = useForm({
+        name: workspace.name,
+        support_email: email.supportEmail ?? '',
+        help_center_public: email.helpCenterPublic,
+    });
     const [copied, setCopied] = useState(false);
 
     const copyInboundAddress = async () => {
@@ -68,8 +79,18 @@ export default function WorkspaceGeneral({ isOwner, email }: Props) {
                                     onChange={(event) => form.setData('support_email', event.target.value)}
                                 />
                                 <p className="text-muted-foreground text-xs">
-                                    The address your customers write to. Customer replies are sent back to this address.
+                                    {email.supportEmail && !email.supportEmailVerified
+                                        ? 'This address is not confirmed yet. Mail to it is not treated as helpdesk mail until the confirmation link is opened.'
+                                        : 'The address your customers write to. Changing it sends a confirmation link. Replies from the desk use a secret reply address.'}
                                 </p>
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.help_center_public}
+                                        onChange={(event) => form.setData('help_center_public', event.target.checked)}
+                                    />
+                                    Publish the help center
+                                </label>
                                 <InputError message={form.errors.support_email} />
                             </div>
                             <Button type="submit" disabled={form.processing}>
@@ -102,7 +123,8 @@ export default function WorkspaceGeneral({ isOwner, email }: Props) {
                         </div>
                         {email.provider === 'testmail' && (
                             <p className="text-muted-foreground text-xs">
-                                Received through testmail.app and imported every minute. For local testing, run <code>php artisan desk:poll-testmail --sync</code>.
+                                Received through testmail.app and imported every minute. For local testing, run{' '}
+                                <code>php artisan desk:poll-testmail --sync</code>.
                             </p>
                         )}
                     </CardContent>

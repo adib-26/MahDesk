@@ -30,7 +30,11 @@ export default function TwoFactorChallenge({ canUseRecoveryCode }: { canUseRecov
     return (
         <AuthLayout
             title="Verify your identity"
-            description={usingRecoveryCode ? 'Enter one of your saved recovery codes to finish signing in.' : 'Enter the six-digit code from your authenticator app.'}
+            description={
+                usingRecoveryCode
+                    ? 'Enter one of your saved recovery codes to finish signing in.'
+                    : 'Enter the six-digit code from your authenticator app.'
+            }
         >
             <Head title="Two-factor authentication" />
 

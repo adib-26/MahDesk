@@ -66,7 +66,7 @@ export interface InboundEmail {
     from: string;
     subject: string;
     body: string;
-    html: string;
+    html?: string;
     status: string;
     status_reason: string | null;
     provider: string;

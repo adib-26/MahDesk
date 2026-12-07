@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Authorization\RolePermissions;
 use App\Enums\Permission;
 use App\Hashing\UpgradingArgon2IdHasher;
-use App\Support\PasswordRules;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
@@ -13,15 +12,19 @@ use App\Models\Workspace;
 use App\Policies\ContactPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\WorkspacePolicy;
+use App\Services\CustomerAccountLinker;
 use App\Support\Like;
+use App\Support\PasswordRules;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -45,6 +48,24 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn () => PasswordRules::make());
 
         Like::registerMacros();
+
+        $appUrl = config('app.url');
+        if (is_string($appUrl) && $appUrl !== '') {
+            URL::forceRootUrl($appUrl);
+            $scheme = parse_url($appUrl, PHP_URL_SCHEME);
+            if (is_string($scheme) && $scheme !== '') {
+                URL::forceScheme($scheme);
+            }
+        }
+
+        // Link contacts only after the address is verified. Registration and
+        // email changes leave email_verified_at null, so they do not claim
+        // someone else's tickets.
+        User::updated(function (User $user) {
+            if ($user->wasChanged('email_verified_at') && $user->hasVerifiedEmail()) {
+                app(CustomerAccountLinker::class)->linkVerifiedUser($user);
+            }
+        });
 
         RateLimiter::for('invitations', function (Request $request) {
             return Limit::perMinute(6)->by($request->user()?->id ?: $request->ip());
@@ -84,7 +105,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             $user = $request->user();
             $token = $user?->currentAccessToken();
-            $key = $token instanceof \Laravel\Sanctum\PersonalAccessToken
+            $key = $token instanceof PersonalAccessToken
                 ? 'token:'.$token->id
                 : 'user:'.($user?->id ?? $request->ip());
 

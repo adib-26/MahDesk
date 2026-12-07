@@ -2,21 +2,26 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\MemberRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IndexCustomersRequest;
 use App\Http\Requests\Api\V1\SaveCustomerRequest;
 use App\Http\Resources\V1\CustomerResource;
 use App\Models\Contact;
-use App\Models\User;
 use App\Models\Workspace;
+use App\Services\AuditLogger;
+use App\Services\CustomerAccountLinker;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 
 class CustomerController extends Controller
 {
+    public function __construct(
+        private CustomerAccountLinker $linker,
+        private AuditLogger $audit,
+    ) {}
+
     public function index(IndexCustomersRequest $request, Workspace $organization): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', [Contact::class, $organization]);
@@ -44,11 +49,8 @@ class CustomerController extends Controller
 
     public function store(SaveCustomerRequest $request, Workspace $organization): JsonResponse
     {
-        $contact = $organization->contacts()->create([
-            ...$request->validated(),
-            'user_id' => $this->customerUserId($request->validated('email')),
-        ]);
-        $this->ensureCustomerMembership($organization, $contact);
+        $contact = $organization->contacts()->create($request->validated());
+        $this->linker->link($organization, $contact);
 
         return CustomerResource::make($contact->loadCount('tickets'))->response()->setStatusCode(201);
     }
@@ -63,36 +65,26 @@ class CustomerController extends Controller
     public function update(SaveCustomerRequest $request, Workspace $organization, Contact $contact): CustomerResource
     {
         $validated = $request->validated();
-
-        if (array_key_exists('email', $validated)) {
-            $validated['user_id'] = $this->customerUserId($validated['email']);
-        }
+        $emailChanged = array_key_exists('email', $validated)
+            && strcasecmp($validated['email'], $contact->email) !== 0;
 
         $contact->update($validated);
-        $this->ensureCustomerMembership($organization, $contact);
+        $this->linker->sync($organization, $contact->fresh(), $emailChanged);
 
         return CustomerResource::make($contact->loadCount('tickets'));
     }
 
     /** Deleting a customer also deletes their tickets. */
-    public function destroy(Workspace $organization, Contact $contact): JsonResponse
+    public function destroy(Request $request, Workspace $organization, Contact $contact): JsonResponse
     {
         Gate::authorize('delete', $contact);
 
+        $this->audit->record('contact.deleted', $request->user(), $organization, $contact, [
+            'email' => $contact->email,
+            'ticket_count' => $contact->tickets()->count(),
+        ]);
         $contact->delete();
 
         return response()->json(null, 204);
-    }
-
-    private function customerUserId(string $email): ?int
-    {
-        return User::query()->where('email', Str::lower($email))->value('id');
-    }
-
-    private function ensureCustomerMembership(Workspace $organization, Contact $contact): void
-    {
-        if ($contact->user_id && ! $organization->hasMember($contact->user_id)) {
-            $organization->members()->attach($contact->user_id, ['role' => MemberRole::Customer->value]);
-        }
     }
 }

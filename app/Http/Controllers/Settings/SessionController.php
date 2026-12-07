@@ -14,9 +14,8 @@ use Inertia\Response;
 
 class SessionController extends Controller
 {
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
+
     /**
      * Display the authenticated user's active database sessions.
      */
@@ -28,11 +27,11 @@ class SessionController extends Controller
             ->orderByDesc('last_activity')
             ->get()
             ->map(fn (object $session) => [
-                'id' => $session->id,
+                'id' => $this->publicSessionId($session->id),
                 'ip_address' => $session->ip_address,
                 'user_agent' => $session->user_agent,
                 'last_active_at' => Carbon::createFromTimestamp((int) $session->last_activity)->toIso8601String(),
-                'is_current' => $session->id === $currentSessionId,
+                'is_current' => hash_equals($this->publicSessionId($session->id), $this->publicSessionId($currentSessionId)),
             ]);
 
         return Inertia::render('settings/sessions', [
@@ -45,13 +44,16 @@ class SessionController extends Controller
      */
     public function destroy(Request $request, string $session): RedirectResponse
     {
+        $sessionId = $this->rawSessionId($request, $session);
+        abort_unless($sessionId !== null, 404);
+
         $deleted = $this->sessionsFor($request)
-            ->where('id', $session)
+            ->where('id', $sessionId)
             ->delete();
 
         abort_unless($deleted, 404);
 
-        if ($session === $request->session()->getId()) {
+        if ($sessionId === $request->session()->getId()) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -70,6 +72,8 @@ class SessionController extends Controller
         $request->validate([
             'current_password' => ['required', 'current_password'],
         ]);
+
+        Auth::logoutOtherDevices($request->string('current_password')->toString());
 
         $deleted = $this->sessionsFor($request)
             ->where('id', '!=', $request->session()->getId())
@@ -98,5 +102,21 @@ class SessionController extends Controller
     {
         return DB::table(config('session.table'))
             ->where('user_id', $request->user()->getAuthIdentifier());
+    }
+
+    private function publicSessionId(string $id): string
+    {
+        return hash_hmac('sha256', $id, (string) config('app.key'));
+    }
+
+    private function rawSessionId(Request $request, string $publicId): ?string
+    {
+        foreach ($this->sessionsFor($request)->pluck('id') as $id) {
+            if (hash_equals($this->publicSessionId((string) $id), $publicId)) {
+                return (string) $id;
+            }
+        }
+
+        return null;
     }
 }

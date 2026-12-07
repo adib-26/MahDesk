@@ -1,5 +1,5 @@
-import { SettingsNav } from '@/components/settings-nav';
 import InputError from '@/components/input-error';
+import { SettingsNav } from '@/components/settings-nav';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,7 +14,14 @@ import { FormEventHandler } from 'react';
 export default function SlaSettings({ policies }: { policies: SlaPolicy[] }) {
     const { currentWorkspace } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
-    const form = useForm({
+    const form = useForm<{
+        name: string;
+        description: string;
+        priority: string;
+        first_response_minutes: number;
+        resolution_minutes: number;
+        is_default: boolean;
+    }>({
         name: '',
         description: '',
         priority: 'any',
@@ -68,13 +75,25 @@ export default function SlaSettings({ policies }: { policies: SlaPolicy[] }) {
                                 </Select>
                             </Field>
                             <Field label="First response (minutes)" error={form.errors.first_response_minutes}>
-                                <Input type="number" value={form.data.first_response_minutes} onChange={(event) => form.setData('first_response_minutes', Number(event.target.value))} />
+                                <Input
+                                    type="number"
+                                    value={form.data.first_response_minutes}
+                                    onChange={(event) => form.setData('first_response_minutes', Number(event.target.value))}
+                                />
                             </Field>
                             <Field label="Resolution (minutes)" error={form.errors.resolution_minutes}>
-                                <Input type="number" value={form.data.resolution_minutes} onChange={(event) => form.setData('resolution_minutes', Number(event.target.value))} />
+                                <Input
+                                    type="number"
+                                    value={form.data.resolution_minutes}
+                                    onChange={(event) => form.setData('resolution_minutes', Number(event.target.value))}
+                                />
                             </Field>
                             <label className="flex items-center gap-2 text-sm">
-                                <input type="checkbox" checked={form.data.is_default} onChange={(event) => form.setData('is_default', event.target.checked)} />
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.is_default}
+                                    onChange={(event) => form.setData('is_default', event.target.checked)}
+                                />
                                 Default policy
                             </label>
                             <div className="md:col-span-2">
@@ -96,7 +115,8 @@ export default function SlaSettings({ policies }: { policies: SlaPolicy[] }) {
                                         {policy.is_default ? ' · Default' : ''}
                                     </p>
                                     <p className="text-muted-foreground text-xs">
-                                        First response {formatMinutes(policy.first_response_minutes)} · Resolution {formatMinutes(policy.resolution_minutes)}
+                                        First response {formatMinutes(policy.first_response_minutes)} · Resolution{' '}
+                                        {formatMinutes(policy.resolution_minutes)}
                                     </p>
                                 </div>
                                 <Button

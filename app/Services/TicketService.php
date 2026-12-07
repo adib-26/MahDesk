@@ -8,9 +8,13 @@ use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Notifications\AgentRepliedNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -19,6 +23,9 @@ use RuntimeException;
  */
 class TicketService
 {
+    /** Statuses a customer reply moves back to Open. Closed tickets stay closed. */
+    private const REOPEN_ON_REPLY = [TicketStatus::Pending, TicketStatus::OnHold, TicketStatus::Resolved];
+
     public function __construct(
         private SlaService $slaService,
         private AutomationEngine $automationEngine,
@@ -28,17 +35,22 @@ class TicketService
 
     /**
      * @param  array{subject: string, body: string, priority: string, channel: string, category: string, team_id?: int|null, assignee_id?: int|null, contact_id?: int|null, contact_name?: string|null, contact_email?: string|null}  $data
-     * @param  list<\Illuminate\Http\UploadedFile>  $files  validated attachments for the first message
+     * @param  list<UploadedFile>  $files  validated attachments for the first message
      */
     public function create(Workspace $workspace, User $actor, array $data, array $files = []): Ticket
     {
+        $role = $workspace->roleOf($actor);
         $team = ! empty($data['team_id'])
             ? $workspace->teams()->findOrFail($data['team_id'])
-            : $workspace->teams()->orderBy('id')->first();
+            : ($role === MemberRole::Manager
+                ? $workspace->teams()->whereHas('members', fn ($query) => $query->where('users.id', $actor->id))->orderBy('id')->first()
+                : $workspace->teams()->orderBy('id')->first());
 
-        abort_unless($team !== null, 422, 'Create a team before creating tickets.');
+        abort_unless($team !== null, $role === MemberRole::Manager ? 403 : 422, $role === MemberRole::Manager
+            ? 'Managers can create tickets only for their teams.'
+            : 'Create a team before creating tickets.');
 
-        if ($workspace->roleOf($actor) === MemberRole::Manager) {
+        if ($role === MemberRole::Manager) {
             abort_unless($team->hasMember($actor), 403, 'Managers can create tickets only for their teams.');
         }
 
@@ -176,7 +188,7 @@ class TicketService
      * the same step. Replies written by the ticket's customer are stored as
      * customer messages and never count as the first staff response.
      *
-     * @param  list<\Illuminate\Http\UploadedFile>  $files  validated attachments
+     * @param  list<UploadedFile>  $files  validated attachments
      */
     public function addMessage(User $actor, Ticket $ticket, string $kind, string $body, ?string $status = null, bool $fromCustomer = false, array $files = []): TicketMessage
     {
@@ -203,13 +215,42 @@ class TicketService
             $newStatus = TicketStatus::from($status);
             $this->setStatus($ticket, $newStatus);
             $ticket->logEvent("Status changed to {$newStatus->value} by {$actor->name}", $actor->id);
+        } elseif ($fromCustomer && $kind === 'reply' && in_array($ticket->status, self::REOPEN_ON_REPLY, true)) {
+            $this->setStatus($ticket, TicketStatus::Open);
+            $ticket->logEvent('Customer reply reopened the ticket', $actor->id);
         }
 
         $ticket->save();
 
+        if ($kind === 'reply' && ! $fromCustomer) {
+            $this->emailReplyToCustomer($ticket, $message);
+        }
+
         $this->automationEngine->run($ticket, AutomationEngine::EVENT_TICKET_UPDATED, $before);
 
         return $message;
+    }
+
+    private function emailReplyToCustomer(Ticket $ticket, TicketMessage $message): void
+    {
+        $ticket->loadMissing('contact', 'workspace');
+        $contact = $ticket->contact;
+
+        if (! $contact?->email) {
+            return;
+        }
+
+        $outboundId = Str::uuid()->toString().'@'.config('services.inbound_email.domain');
+        $previousId = $ticket->messages()
+            ->where('id', '!=', $message->id)
+            ->whereNotNull('message_id')
+            ->latest('id')
+            ->value('message_id');
+
+        $message->forceFill(['message_id' => $outboundId])->save();
+
+        Notification::route('mail', [$contact->email => $contact->name])
+            ->notify(new AgentRepliedNotification($ticket, $message->body, $outboundId, $previousId));
     }
 
     private function setStatus(Ticket $ticket, TicketStatus $status): void

@@ -11,6 +11,8 @@ class HelpCenterController extends Controller
 {
     public function index(Request $request, Workspace $workspace): Response
     {
+        abort_unless($workspace->help_center_public, 404);
+
         $q = $request->query('q');
 
         $categories = $workspace->kbCategories()
@@ -33,6 +35,8 @@ class HelpCenterController extends Controller
 
     public function show(Workspace $workspace, string $slug): Response
     {
+        abort_unless($workspace->help_center_public, 404);
+
         $article = $workspace->kbArticles()
             ->where('slug', $slug)
             ->where('status', 'published')

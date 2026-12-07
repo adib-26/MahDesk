@@ -77,7 +77,7 @@ function Metric({
     }[tone];
 
     const card = (
-        <Card className={cn('shadow-none', href && 'h-full transition-colors group-hover:bg-muted/40')}>
+        <Card className={cn('shadow-none', href && 'group-hover:bg-muted/40 h-full transition-colors')}>
             <CardHeader className="gap-3 p-5 pb-2">
                 <div className="flex items-center justify-between gap-3">
                     <CardDescription className="stamp-label text-[10px]">{label}</CardDescription>
@@ -96,7 +96,11 @@ function Metric({
     }
 
     return (
-        <Link href={href} className="group block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`${label}: open matching tickets`}>
+        <Link
+            href={href}
+            className="group block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+            aria-label={`${label}: open matching tickets`}
+        >
             {card}
         </Link>
     );
@@ -151,7 +155,13 @@ export default function DeskDashboard({ analytics, recentTickets }: Props) {
                         <p className="text-muted-foreground font-mono text-[11px]">Live queue + 30-day activity</p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <Metric label="Total tickets" value={analytics.kpis.totalTickets} hint="All tickets visible to you" icon={Tickets} href={ticketsHref(workspace)} />
+                        <Metric
+                            label="Total tickets"
+                            value={analytics.kpis.totalTickets}
+                            hint="All tickets visible to you"
+                            icon={Tickets}
+                            href={ticketsHref(workspace)}
+                        />
                         <Metric
                             label="Open tickets"
                             value={analytics.kpis.open}
@@ -532,7 +542,10 @@ export default function DeskDashboard({ analytics, recentTickets }: Props) {
                                         {analytics.agents.map((agent) => (
                                             <tr key={agent.id} className="hover:bg-muted/30 border-b last:border-0">
                                                 <td className="px-3 py-3">
-                                                    <Link href={ticketsHref(workspace, { assignee: agent.id })} className="font-medium hover:underline">
+                                                    <Link
+                                                        href={ticketsHref(workspace, { assignee: agent.id })}
+                                                        className="font-medium hover:underline"
+                                                    >
                                                         {agent.name}
                                                     </Link>
                                                     <p className="text-muted-foreground mt-0.5 text-xs capitalize">{agent.role}</p>

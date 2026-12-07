@@ -18,8 +18,7 @@ class AccessTokenController extends Controller
         private TwoFactorService $twoFactor,
         private AuditLogger $audit,
         private PasswordVerifier $passwords,
-    ) {
-    }
+    ) {}
 
     /**
      * Exchange verified credentials (and a second factor, when enabled) for a
@@ -45,7 +44,7 @@ class AccessTokenController extends Controller
 
         if ($user->hasTwoFactorEnabled()) {
             $secondFactorValid = ! empty($validated['two_factor_code'])
-                ? $this->twoFactor->verifyCode($user->two_factor_secret, $validated['two_factor_code'])
+                ? $this->twoFactor->consumeCode($user, $validated['two_factor_code'])
                 : (! empty($validated['recovery_code'])
                     && $this->twoFactor->consumeRecoveryCode($user, $validated['recovery_code']));
 
@@ -56,7 +55,7 @@ class AccessTokenController extends Controller
             }
         }
 
-        $expiresAt = now()->addDays(30);
+        $expiresAt = now()->addDay();
         $token = $user->createToken(
             $validated['device_name'],
             ['api:access'],

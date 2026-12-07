@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MemberRole;
+use App\Services\TicketAttachmentService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,12 +17,20 @@ class Workspace extends Model
     protected static function booted(): void
     {
         // Tickets are removed by a database cascade, which skips Ticket model events.
-        static::deleting(fn (Workspace $workspace) => \App\Services\TicketAttachmentService::purgeFilesForTickets(
+        static::deleting(fn (Workspace $workspace) => TicketAttachmentService::purgeFilesForTickets(
             $workspace->tickets()->select('id'),
         ));
     }
 
-    protected $fillable = ['name', 'slug', 'support_email'];
+    protected $fillable = ['name', 'slug', 'support_email', 'support_email_verified_at', 'help_center_public'];
+
+    protected function casts(): array
+    {
+        return [
+            'support_email_verified_at' => 'datetime',
+            'help_center_public' => 'boolean',
+        ];
+    }
 
     /**
      * Address the email provider delivers to for this workspace. Companies
@@ -97,7 +106,7 @@ class Workspace extends Model
 
         return $addresses === []
             ? null
-            : self::query()->whereIn('support_email', $addresses)->first();
+            : self::query()->whereIn('support_email', $addresses)->whereNotNull('support_email_verified_at')->first();
     }
 
     public function members(): BelongsToMany
@@ -174,11 +183,20 @@ class Workspace extends Model
         return $this->hasMany(AutomationRule::class);
     }
 
+    /** @var array<int, MemberRole|null> */
+    private array $roleCache = [];
+
     public function roleOf(User $user): ?MemberRole
     {
-        $member = $this->members()->whereKey($user->getKey())->first();
+        $key = (int) $user->getKey();
 
-        return $member ? MemberRole::tryFrom($member->pivot->role) : null;
+        if (array_key_exists($key, $this->roleCache)) {
+            return $this->roleCache[$key];
+        }
+
+        $member = $this->members()->whereKey($key)->first();
+
+        return $this->roleCache[$key] = ($member ? MemberRole::tryFrom($member->pivot->role) : null);
     }
 
     public function hasMember(User|int $user): bool

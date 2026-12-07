@@ -40,7 +40,7 @@ export default function ContactShow({ contact, tickets }: Props) {
             ]}
         >
             <Head title={contact.name} />
-            <div className="grid gap-6 p-4 lg:grid-cols-[360px_minmax(0,1fr)] md:p-6">
+            <div className="grid gap-6 p-4 md:p-6 lg:grid-cols-[360px_minmax(0,1fr)]">
                 <Card>
                     <CardHeader>
                         <CardTitle>Profile</CardTitle>
@@ -89,17 +89,17 @@ export default function ContactShow({ contact, tickets }: Props) {
                     <CardContent className="flex flex-col gap-3">
                         {tickets.length === 0 && <p className="text-muted-foreground text-sm">No tickets yet.</p>}
                         {tickets.map((ticket) => (
-                            <Link key={ticket.id} href={deskRoute('desk.tickets.show', workspace, { ticket: ticket.id })} className="hover:bg-muted/50 flex items-start justify-between gap-3 rounded-lg border p-3">
+                            <Link
+                                key={ticket.id}
+                                href={deskRoute('desk.tickets.show', workspace, { ticket: ticket.id })}
+                                className="hover:bg-muted/50 flex items-start justify-between gap-3 rounded-lg border p-3"
+                            >
                                 <div>
                                     <p className="font-medium">
                                         #{ticket.number} {ticket.subject}
                                     </p>
                                     <p className="text-muted-foreground text-xs">{relativeTime(ticket.created_at)}</p>
-                                    <div className="mt-1 flex flex-wrap gap-1">
-                                        {ticket.tags?.map((tag) => (
-                                            <TagChip key={tag.id} tag={tag} />
-                                        ))}
-                                    </div>
+                                    <div className="mt-1 flex flex-wrap gap-1">{ticket.tags?.map((tag) => <TagChip key={tag.id} tag={tag} />)}</div>
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
                                     <StatusBadge status={ticket.status} />

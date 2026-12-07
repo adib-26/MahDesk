@@ -17,8 +17,7 @@ class WorkspaceController extends Controller
     public function __construct(
         private WorkspaceProvisioner $provisioner,
         private AuditLogger $audit,
-    ) {
-    }
+    ) {}
 
     public function index(): Response
     {

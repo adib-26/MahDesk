@@ -2,8 +2,8 @@
 
 namespace App\Notifications;
 
-use App\Support\MailText;
 use App\Models\Ticket;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -39,7 +39,7 @@ class TicketReceivedNotification extends Notification implements ShouldQueue
 
         return (new MailMessage)
             ->from(config('mail.from.address'), $workspace->name)
-            ->replyTo($workspace->replyToAddress(), $workspace->name)
+            ->replyTo($this->ticket->customerReplyAddress(), $workspace->name)
             ->subject($this->ticket->emailSubject())
             ->greeting('Hello'.($this->ticket->contact?->name ? ' '.MailText::escape($this->ticket->contact->name) : '').',')
             ->line("We've received your request and opened ticket #{$this->ticket->number}.")

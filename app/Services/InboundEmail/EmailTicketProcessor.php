@@ -89,7 +89,7 @@ class EmailTicketProcessor
 
         $ignoreReason = match (true) {
             $email->isAutomated() => 'Automated message (auto-reply, bounce, or mailing list).',
-            $this->isFromHelpdesk($email) => 'Sent from a helpdesk address.',
+            $this->isFromHelpdesk($workspace, $email) => 'Sent from a helpdesk address.',
             $this->isDuplicate($email, $workspace) => 'Message-ID already recorded on a ticket.',
             default => null,
         };
@@ -121,17 +121,22 @@ class EmailTicketProcessor
      */
     private function findTicketForReply(Workspace $workspace, ParsedEmail $email): ?Ticket
     {
+        $token = $this->replyToken($email);
         $ticket = null;
 
-        if ($email->threadIds !== []) {
-            $ticket = $workspace->tickets()
+        if ($token) {
+            $ticket = $workspace->tickets()->where('reply_token', $token)->first();
+        }
+
+        if (! $ticket && $email->threadIds !== []) {
+            $candidate = $workspace->tickets()
                 ->whereHas('messages', fn ($messages) => $messages->whereIn('message_id', $email->threadIds))
                 ->latest('id')
                 ->first();
-        }
 
-        if (! $ticket && ($number = Ticket::numberFromEmailSubject($email->subject))) {
-            $ticket = $workspace->tickets()->where('number', $number)->first();
+            if ($candidate && ($candidate->reply_token === null || $candidate->reply_token === $token)) {
+                $ticket = $candidate;
+            }
         }
 
         if (! $ticket || Str::lower((string) $ticket->contact?->email) !== $email->fromEmail) {
@@ -273,18 +278,35 @@ class EmailTicketProcessor
         $clean = $subject;
         do {
             $previous = $clean;
-            $clean = trim(preg_replace('/^(?:(?:re|fw|fwd|aw|sv)\s*:\s*|\[#\d+\]\s*)/i', '', $clean) ?? $clean);
+            $clean = trim(preg_replace('/^(?:(?:re|fw|fwd|aw|sv)\s*:\s*|\[#\d+(?::[a-z0-9]+)?\]\s*)/i', '', $clean) ?? $clean);
         } while ($clean !== $previous);
 
         return Str::limit($clean !== '' ? $clean : '(no subject)', 200, '');
     }
 
-    private function isFromHelpdesk(ParsedEmail $email): bool
+    private function isFromHelpdesk(Workspace $workspace, ParsedEmail $email): bool
     {
-        // Any workspace routing or support address counts, but not the whole
-        // inbound domain: on testmail.app customers' test inboxes share it.
-        return $email->fromEmail === Str::lower((string) config('mail.from.address'))
-            || Workspace::forInboundRecipients([$email->fromEmail]) !== null;
+        $from = $email->fromEmail;
+        $support = Str::lower((string) $workspace->support_email);
+
+        return $from === Str::lower((string) config('mail.from.address'))
+            || $from === Str::lower($workspace->inboundEmailAddress())
+            || ($workspace->support_email_verified_at !== null && $support !== '' && $from === $support);
+    }
+
+    private function replyToken(ParsedEmail $email): ?string
+    {
+        foreach ($email->recipients as $recipient) {
+            $local = Str::before(Str::lower($recipient), '@');
+            if (str_contains($local, '+')) {
+                $token = Str::after($local, '+');
+                if ($token !== '') {
+                    return $token;
+                }
+            }
+        }
+
+        return preg_match('/\[#\d+:([a-z0-9]+)\]/i', $email->subject, $match) ? Str::lower($match[1]) : null;
     }
 
     private function isDuplicate(ParsedEmail $email, Workspace $workspace): bool

@@ -59,7 +59,7 @@ npm run build
 | `super@desk.test` | Platform admin | Platform workspace console |
 | `marina@harbor.test` | Marina Ortiz, Harbor owner | Harbor Digital desk |
 
-Contacts such as `sofia@northline.com` are customers on tickets. They do not have a password until someone registers with that same email address. Registration links the contact and gives the new user the customer role. New accounts must verify their email before they can use the desk. Tick "Remember me" on the login form to stay signed in on that browser for 30 days, until you log out.
+Contacts such as `sofia@northline.com` are customers on tickets. They do not have a password until someone registers with that same email address. The contact is linked, and the new user becomes a customer, only after that email is verified. New accounts must verify their email before they can use the desk. Tick "Remember me" on the login form to stay signed in on that browser for 30 days, until you log out.
 
 ## Run it
 
@@ -78,7 +78,7 @@ php artisan desk:run-automations
 
 ## Docker
 
-Docker runs the same desk with SQLite stored in a volume and Mailpit beside it. The first start creates the application key, migrates, and seeds the demo accounts.
+Docker runs the same desk with SQLite stored in a volume and Mailpit beside it. The first start creates the application key and migrates. Demo accounts are seeded only when `SEED_DEMO=true`, which `compose.yaml` sets for local use. Uploaded files stay in the `desk-storage` volume.
 
 ```bash
 docker compose up --build
@@ -86,7 +86,7 @@ docker compose up --build
 
 Open [http://localhost:8000](http://localhost:8000). Mail sent by the app is at [http://localhost:8025](http://localhost:8025). Sign in with `owner@desk.test` and the password `password`.
 
-The database and application key stay in the `desk-data` volume. `docker compose down` keeps them. `docker compose down -v` deletes them.
+The database and application key stay in the `desk-data` volume. Uploads stay in `desk-storage`. `docker compose down` keeps them. `docker compose down -v` deletes them.
 
 ## Mail
 

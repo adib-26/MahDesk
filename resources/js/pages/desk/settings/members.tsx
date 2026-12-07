@@ -1,5 +1,5 @@
-import { SettingsNav } from '@/components/settings-nav';
 import InputError from '@/components/input-error';
+import { SettingsNav } from '@/components/settings-nav';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,7 +34,12 @@ interface Invitation {
 export default function MembersSettings({ members, invitations = [] }: { members: Member[]; invitations?: Invitation[] }) {
     const { currentWorkspace } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
-    const form = useForm({ name: '', email: '', role: 'agent', can_view_unassigned: false });
+    const form = useForm<{ name: string; email: string; role: string; can_view_unassigned: boolean }>({
+        name: '',
+        email: '',
+        role: 'agent',
+        can_view_unassigned: false,
+    });
 
     const submit: FormEventHandler = (event) => {
         event.preventDefault();
@@ -121,7 +126,10 @@ export default function MembersSettings({ members, invitations = [] }: { members
                         </CardHeader>
                         <CardContent className="flex flex-col gap-3">
                             {invitations.map((invitation) => (
-                                <div key={invitation.id} className="flex flex-col justify-between gap-3 rounded-lg border p-3 md:flex-row md:items-center">
+                                <div
+                                    key={invitation.id}
+                                    className="flex flex-col justify-between gap-3 rounded-lg border p-3 md:flex-row md:items-center"
+                                >
                                     <div>
                                         <p className="font-medium">{invitation.name || invitation.email}</p>
                                         <p className="text-muted-foreground text-xs">

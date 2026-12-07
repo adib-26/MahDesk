@@ -47,15 +47,14 @@ export default function Welcome() {
                 <main className="mx-auto flex max-w-5xl flex-col px-6 pb-24">
                     <section className="flex max-w-3xl flex-col gap-6 pt-16 md:pt-24">
                         <p className="stamp-label text-muted-foreground flex items-center gap-3">
-                            <span className="bg-foreground inline-block h-px w-8" />
-                            № 001 · Customer support, kept in one ledger
+                            <span className="bg-foreground inline-block h-px w-8" />№ 001 · Customer support, kept in one ledger
                         </p>
                         <h1 className="font-display text-5xl leading-[1.05] font-medium tracking-tight text-balance md:text-6xl">
                             Every customer request, <em className="text-stamp font-medium italic">entered in one ledger.</em>
                         </h1>
                         <p className="text-muted-foreground max-w-xl text-lg leading-relaxed">
-                            MahbubDesk is a multi-tenant support desk: tickets, customers, agents, SLAs, automations, a knowledge base, and
-                            analytics — ruled per company, kept in ink.
+                            MahbubDesk is a multi-tenant support desk: tickets, customers, agents, SLAs, automations, a knowledge base, and analytics
+                            — ruled per company, kept in ink.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1">
                             <Button size="lg" asChild>

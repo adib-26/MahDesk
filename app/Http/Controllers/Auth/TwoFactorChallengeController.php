@@ -4,19 +4,19 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class TwoFactorChallengeController extends Controller
 {
-    public function __construct(private TwoFactorService $twoFactor)
-    {
-    }
+    public function __construct(private TwoFactorService $twoFactor) {}
 
     /**
      * Prompt a user who has completed password authentication for their second factor.
@@ -51,11 +51,24 @@ class TwoFactorChallengeController extends Controller
             return $this->restartLogin($request);
         }
 
+        $throttleKey = 'two-factor:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            throw ValidationException::withMessages([
+                'code' => "Too many attempts. Please wait {$seconds} seconds and try again.",
+            ]);
+        }
+
         $valid = ! empty($validated['code'])
-            ? $this->twoFactor->verifyCode($user->two_factor_secret, $validated['code'])
+            ? $this->twoFactor->consumeCode($user, $validated['code'])
             : $this->twoFactor->consumeRecoveryCode($user, (string) $validated['recovery_code']);
 
         if (! $valid) {
+            RateLimiter::hit($throttleKey, 60);
+            app(AuditLogger::class)->record('auth.two_factor_failed', $user, null, $user);
+
             throw ValidationException::withMessages([
                 ! empty($validated['code']) ? 'code' : 'recovery_code' => [
                     ! empty($validated['code'])
@@ -65,11 +78,14 @@ class TwoFactorChallengeController extends Controller
             ]);
         }
 
+        RateLimiter::clear($throttleKey);
+
         $remember = (bool) $request->session()->pull('auth.two_factor_remember', false);
         $request->session()->forget('auth.two_factor_user_id');
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
+        app(AuditLogger::class)->record('auth.login', $user, null, $user, ['two_factor' => true]);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }
@@ -77,8 +93,9 @@ class TwoFactorChallengeController extends Controller
     private function pendingUser(Request $request): ?User
     {
         $userId = $request->session()->get('auth.two_factor_user_id');
+        $expiresAt = $request->session()->get('auth.two_factor_expires_at');
 
-        if (! is_numeric($userId)) {
+        if (! is_numeric($userId) || ! is_numeric($expiresAt) || (int) $expiresAt < time()) {
             return null;
         }
 
@@ -92,6 +109,7 @@ class TwoFactorChallengeController extends Controller
         $request->session()->forget([
             'auth.two_factor_user_id',
             'auth.two_factor_remember',
+            'auth.two_factor_expires_at',
         ]);
 
         return to_route('login')->with('error', 'Your sign-in session expired. Please enter your email and password again.');

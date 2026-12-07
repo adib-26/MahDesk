@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IndexSlaPoliciesRequest;
 use App\Http\Requests\Api\V1\SaveSlaPolicyRequest;
 use App\Http\Resources\V1\SlaPolicyResource;
-use App\Enums\Permission;
 use App\Models\SlaPolicy;
 use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;

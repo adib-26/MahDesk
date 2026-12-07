@@ -16,7 +16,13 @@ class EnsureWorkspaceAccess
     {
         $workspace = $request->route('workspace');
 
-        abort_unless($workspace instanceof Workspace, 404);
+        if (! $workspace instanceof Workspace) {
+            $workspace = is_string($workspace)
+                ? Workspace::query()->where('slug', $workspace)->first()
+                : null;
+            abort_unless($workspace instanceof Workspace, 404);
+            $request->route()->setParameter('workspace', $workspace);
+        }
 
         $user = $request->user();
         $role = $user->isSuperAdmin() ? null : $workspace->roleOf($user);

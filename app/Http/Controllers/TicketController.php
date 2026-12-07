@@ -20,22 +20,20 @@ use Inertia\Response;
 
 class TicketController extends Controller
 {
-    public function __construct(private TicketService $tickets)
-    {
-    }
+    public function __construct(private TicketService $tickets) {}
 
     public function index(Request $request, Workspace $workspace): Response
     {
         Gate::authorize('viewAny', [Ticket::class, $workspace]);
 
         $filters = [
-            'status' => $request->query('status', 'all'),
-            'priority' => $request->query('priority'),
-            'category' => $request->query('category'),
-            'assignee' => $request->query('assignee'),
-            'tag' => $request->query('tag'),
-            'q' => $request->query('q'),
-            'view' => $request->query('view'),
+            'status' => $this->queryString($request, 'status') ?? 'all',
+            'priority' => $this->queryString($request, 'priority'),
+            'category' => $this->queryString($request, 'category'),
+            'assignee' => $this->queryString($request, 'assignee'),
+            'tag' => $this->queryString($request, 'tag'),
+            'q' => $this->queryString($request, 'q'),
+            'view' => $this->queryString($request, 'view'),
         ];
 
         $visibleTickets = Ticket::query()->visibleTo($request->user(), $workspace);
@@ -110,16 +108,24 @@ class TicketController extends Controller
             'tickets' => $tickets,
             'filters' => $filters,
             'statusCounts' => $statusCounts,
-            'agents' => $workspace->members()->wherePivotIn('role', $staffRoles)->orderBy('name')->get(['users.id', 'users.name']),
-            'tags' => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color']),
-            'contacts' => $canCreateTickets
+            'agents' => Inertia::optional(fn () => $workspace->members()->wherePivotIn('role', $staffRoles)->orderBy('name')->get(['users.id', 'users.name'])),
+            'tags' => Inertia::optional(fn () => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color'])),
+            'contacts' => Inertia::lazy(fn () => $canCreateTickets
                 ? $workspace->contacts()->orderBy('name')->get(['id', 'name', 'email'])
-                : [],
-            'teams' => $canCreateTickets
+                : []),
+            'teams' => Inertia::lazy(fn () => $canCreateTickets
                 ? $workspace->teams()->orderBy('name')->get(['id', 'name'])
-                : [],
+                : []),
             'canCreateTickets' => $canCreateTickets,
         ]);
+    }
+
+    /** Ignore array query values such as ?q[]= so string functions are not called on them. */
+    private function queryString(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function store(Request $request, Workspace $workspace): RedirectResponse

@@ -305,7 +305,8 @@ export default function AutomationsSettings({
                         <p className="stamp-label text-muted-foreground">Workflow engine</p>
                         <h1 className="font-display text-3xl font-semibold tracking-tight">Automations</h1>
                         <p className="text-muted-foreground text-sm">
-                            Compose multi-condition WHEN / AND / THEN rules for instant routing, SLA overrides, notifications, and time-based escalations.
+                            Compose multi-condition WHEN / AND / THEN rules for instant routing, SLA overrides, notifications, and time-based
+                            escalations.
                         </p>
                     </div>
                     <Button
@@ -398,9 +399,7 @@ export default function AutomationsSettings({
                                     const availableOperators = operatorsForField(condition.field);
                                     return (
                                         <div key={index} className="grid items-center gap-2 md:grid-cols-[4.5rem_1fr_1fr_1fr_auto]">
-                                            <span className="stamp-label text-muted-foreground text-xs">
-                                                {index === 0 ? 'WHEN' : 'AND'}
-                                            </span>
+                                            <span className="stamp-label text-muted-foreground text-xs">{index === 0 ? 'WHEN' : 'AND'}</span>
                                             <Select
                                                 value={condition.field}
                                                 onValueChange={(newField) => {
@@ -636,10 +635,7 @@ export default function AutomationsSettings({
                                         variant="outline"
                                         size="sm"
                                         onClick={() =>
-                                            form.setData('actions', [
-                                                ...form.data.actions,
-                                                { type: 'send_notification', value: 'assigned_team' },
-                                            ])
+                                            form.setData('actions', [...form.data.actions, { type: 'send_notification', value: 'assigned_team' }])
                                         }
                                     >
                                         <Plus data-icon="inline-start" />
@@ -649,9 +645,7 @@ export default function AutomationsSettings({
 
                                 {form.data.actions.map((action, index) => (
                                     <div key={index} className="grid items-center gap-2 md:grid-cols-[4.5rem_1fr_1fr_auto]">
-                                        <span className="stamp-label text-muted-foreground text-xs">
-                                            {index === 0 ? 'THEN' : 'AND'}
-                                        </span>
+                                        <span className="stamp-label text-muted-foreground text-xs">{index === 0 ? 'THEN' : 'AND'}</span>
                                         <Select
                                             value={action.type}
                                             onValueChange={(newType) => {

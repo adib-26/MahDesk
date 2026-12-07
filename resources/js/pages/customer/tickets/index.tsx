@@ -106,7 +106,11 @@ export default function CustomerTicketsIndex({
                 {analytics.length > 0 && (
                     <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {analytics.flatMap((row) => [
-                            <Stat key={`${row.id}-total`} label={analytics.length > 1 ? `${row.name} · tickets` : 'Your tickets'} value={row.total} />,
+                            <Stat
+                                key={`${row.id}-total`}
+                                label={analytics.length > 1 ? `${row.name} · tickets` : 'Your tickets'}
+                                value={row.total}
+                            />,
                             <Stat key={`${row.id}-open`} label="Open" value={row.open} />,
                             <Stat key={`${row.id}-resolved`} label="Resolved, 30 days" value={row.resolved} />,
                             <Stat key={`${row.id}-csat`} label="Your ratings" value={row.satisfaction === null ? '—' : `${row.satisfaction}%`} />,
@@ -139,7 +143,12 @@ export default function CustomerTicketsIndex({
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="subject">Subject</Label>
-                                <Input id="subject" value={form.data.subject} onChange={(event) => form.setData('subject', event.target.value)} required />
+                                <Input
+                                    id="subject"
+                                    value={form.data.subject}
+                                    onChange={(event) => form.setData('subject', event.target.value)}
+                                    required
+                                />
                                 <InputError message={form.errors.subject} />
                             </div>
                             <div className="space-y-2">

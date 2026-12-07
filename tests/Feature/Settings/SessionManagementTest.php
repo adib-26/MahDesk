@@ -42,10 +42,10 @@ class SessionManagementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('component', 'settings/sessions')
             ->assertJsonCount(2, 'props.sessions')
-            ->assertJsonPath('props.sessions.0.id', $this->currentSessionId)
+            ->assertJsonPath('props.sessions.0.id', $this->publicId($this->currentSessionId))
             ->assertJsonPath('props.sessions.0.user_agent', 'Current Browser')
             ->assertJsonPath('props.sessions.0.is_current', true)
-            ->assertJsonPath('props.sessions.1.id', $otherSessionId)
+            ->assertJsonPath('props.sessions.1.id', $this->publicId($otherSessionId))
             ->assertJsonPath('props.sessions.1.is_current', false);
     }
 
@@ -63,7 +63,7 @@ class SessionManagementTest extends TestCase
         $response = $this
             ->actingAs($user)
             ->from('/settings/sessions')
-            ->delete("/settings/sessions/{$sessionId}");
+            ->delete('/settings/sessions/'.$this->publicId($sessionId));
 
         $response
             ->assertSessionHasNoErrors()
@@ -98,7 +98,7 @@ class SessionManagementTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->delete("/settings/sessions/{$this->currentSessionId}");
+            ->delete('/settings/sessions/'.$this->publicId($this->currentSessionId));
 
         $response->assertRedirect('/login');
         $this->assertGuest();
@@ -155,6 +155,11 @@ class SessionManagementTest extends TestCase
             ->assertRedirect('/settings/sessions');
 
         $this->assertDatabaseHas('sessions', ['id' => $otherSessionId]);
+    }
+
+    private function publicId(string $id): string
+    {
+        return hash_hmac('sha256', $id, (string) config('app.key'));
     }
 
     private function createSession(User $user, string $id, int $lastActivity, string $userAgent = 'Test Browser'): void

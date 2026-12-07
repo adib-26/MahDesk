@@ -24,8 +24,7 @@ class InvitationController extends Controller
     public function __construct(
         private AuditLogger $audit,
         private HomeRedirector $home,
-    ) {
-    }
+    ) {}
 
     public function show(string $token): Response|RedirectResponse
     {
@@ -43,7 +42,7 @@ class InvitationController extends Controller
 
         return Inertia::render('invitations/show', [
             'invitation' => [
-                'token' => $invitation->token,
+                'token' => $token,
                 'email' => $invitation->email,
                 'name' => $invitation->name,
                 'role' => $invitation->role()->label(),
@@ -148,8 +147,12 @@ class InvitationController extends Controller
     {
         $invitation = WorkspaceInvitation::query()
             ->with('workspace')
-            ->where('token', $token)
-            ->first();
+            ->where('token', hash('sha256', $token))
+            ->first()
+            ?? WorkspaceInvitation::query()
+                ->with('workspace')
+                ->where('token', $token)
+                ->first();
 
         return $invitation?->isPending() ? $invitation : null;
     }

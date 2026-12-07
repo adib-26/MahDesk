@@ -23,6 +23,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+Route::get('support-email/{workspace:slug}/confirm', [WorkspaceController::class, 'confirmSupportEmail'])
+    ->middleware('signed')
+    ->name('support-email.confirm');
+
 Route::get('/', function () {
     return auth()->check()
         ? redirect()->route('dashboard')

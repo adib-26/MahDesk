@@ -2,20 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ticket;
 use App\Models\Contact;
-use App\Models\User;
 use App\Models\Workspace;
+use App\Services\AuditLogger;
+use App\Services\CustomerAccountLinker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ContactController extends Controller
 {
+    public function __construct(
+        private CustomerAccountLinker $linker,
+        private AuditLogger $audit,
+    ) {}
+
     public function index(Request $request, Workspace $workspace): Response
     {
         Gate::authorize('viewAny', [Contact::class, $workspace]);
@@ -63,10 +67,9 @@ class ContactController extends Controller
         Gate::authorize('create', [Contact::class, $workspace]);
 
         $validated = $this->validated($request, $workspace);
-        $validated['user_id'] = $this->customerUserId($validated['email']);
 
         $contact = $workspace->contacts()->create($validated);
-        $this->ensureCustomerMembership($workspace, $contact);
+        $this->linker->link($workspace, $contact);
 
         return back()->with('success', 'Contact created.');
     }
@@ -77,24 +80,29 @@ class ContactController extends Controller
         Gate::authorize('update', $contact);
 
         $validated = $this->validated($request, $workspace, $contact);
-        $validated['user_id'] = $this->customerUserId($validated['email']);
+        $emailChanged = strcasecmp($validated['email'], $contact->email) !== 0;
 
         $contact->update($validated);
-        $this->ensureCustomerMembership($workspace, $contact->fresh());
+        $this->linker->sync($workspace, $contact->fresh(), $emailChanged);
 
         return back()->with('success', 'Contact updated.');
     }
 
-    public function destroy(Workspace $workspace, Contact $contact): RedirectResponse
+    public function destroy(Request $request, Workspace $workspace, Contact $contact): RedirectResponse
     {
         abort_unless($contact->workspace_id === $workspace->id, 404);
         Gate::authorize('delete', $contact);
 
+        $ticketCount = $contact->tickets()->count();
+        $this->audit->record('contact.deleted', $request->user(), $workspace, $contact, [
+            'email' => $contact->email,
+            'ticket_count' => $ticketCount,
+        ]);
         $contact->delete();
 
         return redirect()
             ->route('desk.contacts.index', $workspace)
-            ->with('success', 'Contact deleted along with their tickets.');
+            ->with('success', $ticketCount > 0 ? 'Contact deleted along with their tickets.' : 'Contact deleted.');
     }
 
     private function validated(Request $request, Workspace $workspace, ?Contact $contact = null): array
@@ -111,21 +119,5 @@ class ContactController extends Controller
             'company' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-    }
-
-    private function customerUserId(string $email): ?int
-    {
-        return User::query()
-            ->where('email', Str::lower($email))
-            ->value('id');
-    }
-
-    private function ensureCustomerMembership(Workspace $workspace, ?Contact $contact): void
-    {
-        if (! $contact?->user_id || $workspace->hasMember($contact->user_id)) {
-            return;
-        }
-
-        $workspace->members()->attach($contact->user_id, ['role' => \App\Enums\MemberRole::Customer->value]);
     }
 }

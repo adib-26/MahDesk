@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\TicketAttachmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ class Contact extends Model
     protected static function booted(): void
     {
         // Tickets are removed by a database cascade, which skips Ticket model events.
-        static::deleting(fn (Contact $contact) => \App\Services\TicketAttachmentService::purgeFilesForTickets(
+        static::deleting(fn (Contact $contact) => TicketAttachmentService::purgeFilesForTickets(
             $contact->tickets()->select('id'),
         ));
     }

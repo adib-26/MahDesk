@@ -1,30 +1,123 @@
+# Local development stack. Every service here is free and self-hosted.
+#
+#   app        http://localhost:8000   the desk (PHP)
+#   reverb     ws://localhost:8080     WebSockets for live updates
+#   horizon    queue workers           dashboard at http://localhost:8000/horizon
+#   scheduler  inbound mail polling, escalations, Horizon metrics
+#   redis      cache, queues, Reverb pub/sub
+#   mailpit    http://localhost:8025   outgoing mail
+#
+# The REVERB_APP_* values are for local use only. Set your own in production.
+
+x-desk: &desk
+  build: .
+  image: mahbubdesk-app:local
+  environment: &desk-env
+    APP_NAME: MahbubDesk
+    APP_ENV: local
+    APP_DEBUG: "true"
+    APP_URL: http://localhost:8000
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: sqlite
+    DB_DATABASE: /data/database.sqlite
+    SESSION_DRIVER: database
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    BROADCAST_CONNECTION: reverb
+    REVERB_APP_ID: mahbubdesk-local
+    REVERB_APP_KEY: mahbubdesk-local-key
+    REVERB_APP_SECRET: mahbubdesk-local-secret
+    # The app publishes to Reverb inside the Docker network...
+    REVERB_HOST: reverb
+    REVERB_PORT: "8080"
+    REVERB_SCHEME: http
+    # ...and browsers connect through the published port.
+    REVERB_CLIENT_HOST: localhost
+    REVERB_CLIENT_PORT: "8080"
+    REVERB_CLIENT_SCHEME: http
+    REVERB_SERVER_PORT: "8080"
+    REVERB_SCALING_ENABLED: "true"
+    MAIL_MAILER: mailpit
+    MAILPIT_HOST: mailpit
+    MAILPIT_PORT: "1025"
+    MAIL_FROM_ADDRESS: hello@example.com
+    MAIL_FROM_NAME: MahbubDesk
+    PHP_CLI_SERVER_WORKERS: "4"
+  volumes:
+    - desk-data:/data
+    - desk-storage:/var/www/html/storage/app/private
+
 services:
   app:
-    build: .
+    <<: *desk
+    command: ["web"]
+    environment:
+      <<: *desk-env
+      SEED_DEMO: "true"
     ports:
       - "8000:8000"
-    environment:
-      APP_NAME: MahbubDesk
-      APP_ENV: local
-      APP_DEBUG: "true"
-      APP_URL: http://localhost:8000
-      LOG_CHANNEL: stderr
-      DB_CONNECTION: sqlite
-      DB_DATABASE: /data/database.sqlite
-      SESSION_DRIVER: database
-      QUEUE_CONNECTION: database
-      CACHE_STORE: database
-      MAIL_MAILER: mailpit
-      MAILPIT_HOST: mailpit
-      MAILPIT_PORT: "1025"
-      MAIL_FROM_ADDRESS: hello@example.com
-      MAIL_FROM_NAME: MahbubDesk
-      SEED_DEMO: "true"
-    volumes:
-      - desk-data:/data
-      - desk-storage:/var/www/html/storage/app/private
     depends_on:
-      - mailpit
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  horizon:
+    <<: *desk
+    command: ["horizon"]
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    stop_grace_period: 100s
+    restart: unless-stopped
+
+  reverb:
+    <<: *desk
+    command: ["reverb"]
+    ports:
+      - "8080:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scheduler:
+    <<: *desk
+    command: ["scheduler"]
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    # Append-only file: queued jobs survive a Redis restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - desk-redis:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   mailpit:
     image: axllent/mailpit:latest
@@ -36,3 +129,4 @@ services:
 volumes:
   desk-data:
   desk-storage:
+  desk-redis:

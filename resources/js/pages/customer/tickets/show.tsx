@@ -2,12 +2,16 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { AttachmentList, AttachmentPicker, attachmentError, type AttachmentItem, type AttachmentLimits } from '@/components/attachments';
 import { PriorityBadge, StatusBadge } from '@/components/desk-badges';
 import InputError from '@/components/input-error';
+import { LiveIndicator } from '@/components/realtime/live-indicator';
+import { TicketTracker } from '@/components/ticket-tracker';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useLiveReload, usePortalActivity } from '@/hooks/use-live-updates';
 import { relativeTime } from '@/lib/desk';
-import type { TicketPriority, TicketStatus } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import type { SharedData, TicketPriority, TicketStatus } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { FormEventHandler, useState } from 'react';
 
 interface CustomerMessage {
     id: number;
@@ -25,15 +29,34 @@ interface CustomerTicket {
     priority: TicketPriority;
     created_at: string | null;
     updated_at: string | null;
+    first_responded_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
     satisfaction_rating: number | null;
     workspace: { name: string };
     messages: CustomerMessage[];
 }
 
 export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticket: CustomerTicket; attachmentLimits: AttachmentLimits }) {
+    const { realtime } = usePage<SharedData>().props;
     const reply = useForm<{ body: string; attachments: File[] }>({ body: '', attachments: [] });
     const rating = useForm<{ rating: number }>({ rating: ticket.satisfaction_rating ?? 0 });
     const canRate = ticket.status === 'resolved' || ticket.status === 'closed';
+    const [unavailable, setUnavailable] = useState(false);
+
+    // Live tracking: support replied or the status moved on.
+    const reloadTicket = useLiveReload(['ticket'], { delay: 200, onUnavailable: () => setUnavailable(true) });
+    usePortalActivity((event) => {
+        if (event.id !== ticket.id) {
+            return;
+        }
+
+        if (event.action === 'deleted') {
+            setUnavailable(true);
+        } else {
+            reloadTicket();
+        }
+    });
 
     const submitReply: FormEventHandler = (event) => {
         event.preventDefault();
@@ -56,7 +79,10 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                         </span>
                         <span className="font-display text-lg font-semibold tracking-tight">MahbubDesk</span>
                     </Link>
-                    <span className="text-muted-foreground text-sm">{ticket.workspace.name}</span>
+                    <div className="flex items-center gap-3">
+                        <LiveIndicator />
+                        <span className="text-muted-foreground text-sm">{ticket.workspace.name}</span>
+                    </div>
                 </div>
             </header>
 
@@ -64,6 +90,15 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                 <Link href={route('customer.tickets.index')} className="text-muted-foreground text-sm underline">
                     Back to your tickets
                 </Link>
+
+                {unavailable && (
+                    <Alert variant="destructive">
+                        <AlertTitle>This ticket is no longer available</AlertTitle>
+                        <AlertDescription>
+                            <p>It was removed while you had it open. Your other tickets are still on your ticket list.</p>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <section className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -78,28 +113,32 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                     </p>
                 </section>
 
+                <TicketTracker ticket={ticket} live={Boolean(realtime)} />
+
                 <section className="space-y-3">
                     <h2 className="font-display text-lg font-semibold tracking-tight">Conversation</h2>
                     {ticket.messages.length === 0 ? (
                         <p className="text-muted-foreground rounded-sm border border-dashed p-4 text-sm">There are no replies yet.</p>
                     ) : (
-                        ticket.messages.map((message) => (
-                            <article
-                                key={message.id}
-                                className={
-                                    message.is_from_contact
-                                        ? 'bg-muted/40 ml-auto max-w-[90%] rounded-sm border p-4'
-                                        : 'bg-card mr-auto max-w-[90%] rounded-sm border p-4'
-                                }
-                            >
-                                <div className="text-muted-foreground mb-2 flex items-center justify-between gap-4 text-xs">
-                                    <span className="font-medium">{message.is_from_contact ? 'You' : 'Support'}</span>
-                                    <span>{relativeTime(message.created_at)}</span>
-                                </div>
-                                <p className="text-sm whitespace-pre-wrap">{message.body}</p>
-                                <AttachmentList attachments={message.attachments} />
-                            </article>
-                        ))
+                        <div className="space-y-3" aria-live="polite" aria-relevant="additions">
+                            {ticket.messages.map((message) => (
+                                <article
+                                    key={message.id}
+                                    className={
+                                        message.is_from_contact
+                                            ? 'bg-muted/40 ml-auto max-w-[90%] rounded-sm border p-4'
+                                            : 'bg-card mr-auto max-w-[90%] rounded-sm border p-4'
+                                    }
+                                >
+                                    <div className="text-muted-foreground mb-2 flex items-center justify-between gap-4 text-xs">
+                                        <span className="font-medium">{message.is_from_contact ? 'You' : 'Support'}</span>
+                                        <span>{relativeTime(message.created_at)}</span>
+                                    </div>
+                                    <p className="text-sm whitespace-pre-wrap">{message.body}</p>
+                                    <AttachmentList attachments={message.attachments} />
+                                </article>
+                            ))}
+                        </div>
                     )}
                 </section>
 
@@ -120,7 +159,7 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                                     type="button"
                                     size="sm"
                                     variant={ticket.satisfaction_rating === score ? 'default' : 'outline'}
-                                    disabled={rating.processing}
+                                    disabled={rating.processing || unavailable}
                                     aria-pressed={ticket.satisfaction_rating === score}
                                     onClick={() => {
                                         rating.transform(() => ({ rating: score }));
@@ -146,6 +185,7 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                             value={reply.data.body}
                             onChange={(event) => reply.setData('body', event.target.value)}
                             placeholder="Write your reply…"
+                            disabled={unavailable}
                             required
                         />
                         <InputError message={reply.errors.body} />
@@ -155,7 +195,7 @@ export default function CustomerTicketShow({ ticket, attachmentLimits }: { ticke
                             limits={attachmentLimits}
                             error={attachmentError(reply.errors as Record<string, string>)}
                         />
-                        <Button type="submit" disabled={reply.processing}>
+                        <Button type="submit" disabled={reply.processing || unavailable}>
                             Send reply
                         </Button>
                     </form>

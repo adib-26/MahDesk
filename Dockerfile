@@ -10,10 +10,14 @@ RUN npm run build
 
 FROM php:8.4-cli-bookworm
 
+# pcntl lets Horizon and the queue workers enforce timeouts and stop cleanly.
+# phpredis is the fast C client for Redis; without it the app uses Predis.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libzip-dev libsqlite3-dev \
-    && docker-php-ext-install pdo_sqlite zip \
-    && rm -rf /var/lib/apt/lists/*
+    && docker-php-ext-install pdo_sqlite zip pcntl \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && rm -rf /var/lib/apt/lists/* /tmp/pear
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -31,6 +35,9 @@ RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/fra
     && APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= php artisan package:discover --ansi \
     && chmod +x docker/entrypoint.sh
 
-EXPOSE 8000
+EXPOSE 8000 8080
 
 ENTRYPOINT ["docker/entrypoint.sh"]
+
+# web, horizon, reverb, scheduler or worker. compose.yaml runs one container per role.
+CMD ["web"]

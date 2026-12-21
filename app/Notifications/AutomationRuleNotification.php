@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\QueueName;
 use App\Models\AutomationRule;
 use App\Models\Ticket;
 use App\Notifications\Concerns\StoresTicketNotification;
@@ -20,7 +21,7 @@ class AutomationRuleNotification extends Notification implements ShouldQueue
         public AutomationRule $rule,
         public string $summary,
     ) {
-        $this->afterCommit();
+        $this->afterCommit()->onQueue(QueueName::Notifications);
     }
 
     /** @return array<string, mixed> */

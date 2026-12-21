@@ -12,6 +12,7 @@ use App\Models\AutomationRule;
 use App\Models\AutomationRuleRun;
 use App\Models\Workspace;
 use App\Services\AutomationEngine;
+use App\Services\EscalationRunner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,8 +23,6 @@ use Inertia\Response;
 
 class AutomationRuleController extends Controller
 {
-    public function __construct(private AutomationEngine $automationEngine) {}
-
     public function index(Workspace $workspace): Response
     {
         Gate::authorize(Permission::ManageAutomations->value, $workspace);
@@ -111,11 +110,15 @@ class AutomationRuleController extends Controller
         return back()->with('success', 'Automation rule deleted.');
     }
 
-    public function runEscalations(Workspace $workspace): RedirectResponse
+    public function runEscalations(Workspace $workspace, EscalationRunner $runner): RedirectResponse
     {
         Gate::authorize(Permission::ManageAutomations->value, $workspace);
 
-        $stats = $this->automationEngine->runEscalations($workspace);
+        $stats = $runner->run($workspace, waitSeconds: 10);
+
+        if ($stats === null) {
+            return back()->with('error', 'An escalation run is already in progress for this workspace. Try again in a minute.');
+        }
 
         $message = $stats['triggered'] > 0
             ? sprintf('Evaluated %d open ticket(s); %d escalation rule(s) triggered.', $stats['evaluated'], $stats['triggered'])

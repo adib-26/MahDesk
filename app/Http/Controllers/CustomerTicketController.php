@@ -130,6 +130,11 @@ class CustomerTicketController extends Controller
             'ticket' => [
                 ...$this->ticketSummary($ticket),
                 'created_at' => $ticket->created_at?->toIso8601String(),
+                // Milestones for the portal's progress tracker. Each one matches
+                // something the customer can already see (a reply, a status).
+                'first_responded_at' => $ticket->first_responded_at?->toIso8601String(),
+                'resolved_at' => $ticket->resolved_at?->toIso8601String(),
+                'closed_at' => $ticket->closed_at?->toIso8601String(),
                 'workspace' => [
                     'name' => $ticket->workspace->name,
                 ],

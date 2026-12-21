@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Notifications\WorkspaceInvitationNotification;
+use App\Realtime\TicketActivityRecorder;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,10 @@ use Inertia\Response;
 
 class MemberController extends Controller
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(
+        private AuditLogger $audit,
+        private TicketActivityRecorder $activity,
+    ) {}
 
     public function index(Workspace $workspace): Response
     {
@@ -160,7 +164,14 @@ class MemberController extends Controller
         $workspace->contacts()->where('user_id', $member->id)->update(['user_id' => null]);
         $member->teams()->where('teams.workspace_id', $workspace->id)->detach();
         $workspace->members()->detach($member->id);
+
+        // A bulk update fires no model events, so report the tickets that go
+        // back to the unassigned queue for live updates and cache invalidation.
+        $assigned = $workspace->tickets()
+            ->where('assignee_id', $member->id)
+            ->get(['id', 'workspace_id', 'team_id', 'assignee_id']);
         $workspace->tickets()->where('assignee_id', $member->id)->update(['assignee_id' => null]);
+        $this->activity->bulkUpdated($assigned, ['assignee_id']);
 
         $this->audit->record(
             'member.removed',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Realtime\TicketActivityRecorder;
 use App\Services\TicketAttachmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,10 +16,12 @@ class Contact extends Model
 
     protected static function booted(): void
     {
-        // Tickets are removed by a database cascade, which skips Ticket model events.
-        static::deleting(fn (Contact $contact) => TicketAttachmentService::purgeFilesForTickets(
-            $contact->tickets()->select('id'),
-        ));
+        // Tickets are removed by a database cascade, which skips Ticket model
+        // events: purge their files and report them as deleted here instead.
+        static::deleting(function (Contact $contact) {
+            app(TicketActivityRecorder::class)->contactDeleting($contact);
+            TicketAttachmentService::purgeFilesForTickets($contact->tickets()->select('id'));
+        });
     }
 
     protected $fillable = ['workspace_id', 'user_id', 'name', 'email', 'phone', 'company', 'notes'];

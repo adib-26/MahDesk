@@ -2,18 +2,24 @@
 
 namespace App\Notifications;
 
+use App\Enums\QueueName;
 use App\Models\Workspace;
 use App\Support\MailText;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class SupportEmailConfirmation extends Notification implements ShouldQueue
+/** The payload carries a signed confirmation link, so it is encrypted while queued. */
+class SupportEmailConfirmation extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public Workspace $workspace, public string $confirmUrl) {}
+    public function __construct(public Workspace $workspace, public string $confirmUrl)
+    {
+        $this->onQueue(QueueName::Notifications);
+    }
 
     /** @return list<string> */
     public function via(object $notifiable): array

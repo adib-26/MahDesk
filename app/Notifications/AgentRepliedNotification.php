@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\QueueName;
 use App\Models\Ticket;
 use App\Support\MailText;
 use Illuminate\Bus\Queueable;
@@ -25,7 +26,7 @@ class AgentRepliedNotification extends Notification implements ShouldQueue
         public string $outboundMessageId,
         public ?string $inReplyTo = null,
     ) {
-        $this->afterCommit();
+        $this->afterCommit()->onQueue(QueueName::Notifications);
     }
 
     /** @return list<string> */

@@ -1,5 +1,6 @@
 import AppearanceToggle from '@/components/appearance-toggle';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { LiveIndicator } from '@/components/realtime/live-indicator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 
@@ -10,7 +11,10 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
                 <SidebarTrigger className="-ml-1" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-            <AppearanceToggle />
+            <div className="flex items-center gap-3">
+                <LiveIndicator />
+                <AppearanceToggle />
+            </div>
         </header>
     );
 }

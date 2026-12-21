@@ -108,8 +108,11 @@ class TicketController extends Controller
             'tickets' => $tickets,
             'filters' => $filters,
             'statusCounts' => $statusCounts,
-            'agents' => Inertia::optional(fn () => $workspace->members()->wherePivotIn('role', $staffRoles)->orderBy('name')->get(['users.id', 'users.name'])),
-            'tags' => Inertia::optional(fn () => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color'])),
+            // Closures: sent on a full visit, skipped by filter changes and live
+            // reloads that ask only for tickets. (Inertia::optional() left them
+            // out of the first visit too, and the filter menus need them.)
+            'agents' => fn () => $workspace->members()->wherePivotIn('role', $staffRoles)->orderBy('name')->get(['users.id', 'users.name']),
+            'tags' => fn () => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color']),
             'contacts' => Inertia::lazy(fn () => $canCreateTickets
                 ? $workspace->contacts()->orderBy('name')->get(['id', 'name', 'email'])
                 : []),
@@ -178,17 +181,18 @@ class TicketController extends Controller
                 ->orderBy('id'),
         ]);
 
+        // Live updates reload only `ticket`; the closures below are skipped then.
         return Inertia::render('desk/tickets/show', [
             'ticket' => $ticket,
-            'attachmentLimits' => AttachmentLimits::forClient(),
-            'agents' => Gate::allows('assign', $ticket)
+            'attachmentLimits' => fn () => AttachmentLimits::forClient(),
+            'agents' => fn () => Gate::allows('assign', $ticket)
                 ? $workspace->members()->wherePivotIn('role', $staffRoles)->orderBy('name')->get(['users.id', 'users.name'])
                 : [],
-            'workspaceTags' => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color']),
-            'teams' => Gate::allows('assign', $ticket)
+            'workspaceTags' => fn () => $workspace->tags()->orderBy('name')->get(['id', 'name', 'color']),
+            'teams' => fn () => Gate::allows('assign', $ticket)
                 ? $workspace->teams()->orderBy('name')->get(['id', 'name'])
                 : [],
-            'contactTicketCount' => $ticket->contact->tickets()
+            'contactTicketCount' => fn () => $ticket->contact->tickets()
                 ->visibleTo(request()->user(), $workspace)
                 ->count(),
         ]);

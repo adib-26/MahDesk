@@ -21,6 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // POST /broadcasting/auth signs private and presence channel subscriptions
+    // for the WebSocket. Session-authenticated, CSRF-checked and rate limited.
+    ->withBroadcasting(
+        __DIR__.'/../routes/channels.php',
+        ['middleware' => ['web', 'auth', 'verified', 'throttle:broadcasting']],
+    )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->append(SecurityHeaders::class);
 

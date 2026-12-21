@@ -15,8 +15,15 @@ Schedule::command('desk:poll-testmail')
     ->when(fn () => config('services.inbound_email.driver') === 'testmail');
 
 // Evaluate time-based workflow & escalation rules (e.g. "unresolved for 4 hours → escalate to Manager").
-Schedule::command('desk:run-automations')
+// The command queues one de-duplicated job per workspace, so workers run them in parallel.
+Schedule::command('desk:run-automations --queue')
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Horizon's throughput and runtime graphs are built from these snapshots.
+Schedule::command('horizon:snapshot')
+    ->everyFiveMinutes()
+    ->when(fn () => config('queue.default') === 'redis');
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily();

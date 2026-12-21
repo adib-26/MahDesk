@@ -12,9 +12,12 @@
         "php": "^8.2",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^12.0",
+        "laravel/horizon": "^5.52",
+        "laravel/reverb": "^1.15",
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^2.10.1",
         "pragmarx/google2fa": "^9.1",
+        "predis/predis": "^3.8",
         "tightenco/ziggy": "^2.4"
     },
     "require-dev": {
@@ -56,7 +59,11 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74,#86efac\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"php artisan pail --timeout=0\" \"npm run dev\" \"php artisan schedule:work\" --names=server,queue,logs,vite,schedule"
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#f9a8d4,#fb7185,#fdba74,#86efac\" \"php artisan serve --no-reload\" \"php artisan horizon:listen\" \"php artisan reverb:start\" \"php artisan pail --timeout=0\" \"npm run dev\" \"php artisan schedule:work\" --names=server,horizon,reverb,logs,vite,schedule"
+        ],
+        "dev:no-redis": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#f9a8d4,#fb7185,#fdba74,#86efac\" \"php artisan serve --no-reload\" \"php artisan queue:listen --tries=3 --queue=realtime,notifications,inbound,automations,default\" \"php artisan reverb:start\" \"php artisan pail --timeout=0\" \"npm run dev\" \"php artisan schedule:work\" --names=server,queue,reverb,logs,vite,schedule"
         ]
     },
     "extra": {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Realtime\Realtime;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
@@ -18,6 +19,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityHeaders
 {
+    /**
+     * Request attribute where a route middleware can add CSP sources for its
+     * own responses, as [directive => [sources]].
+     */
+    public const EXTRA_SOURCES = 'security.csp.extra_sources';
+
     public function handle(Request $request, Closure $next): Response
     {
         $isApi = $request->is('api/*');
@@ -79,7 +86,17 @@ class SecurityHeaders
 
         $directives['script-src'] = [...($directives['script-src'] ?? []), "'nonce-".Vite::cspNonce()."'", ...$devHttp];
         $directives['style-src'] = [...($directives['style-src'] ?? []), ...$devHttp];
-        $directives['connect-src'] = [...($directives['connect-src'] ?? []), ...$devHttp, ...$devWs];
+        $directives['connect-src'] = [
+            ...($directives['connect-src'] ?? []),
+            ...$devHttp,
+            ...$devWs,
+            // Live updates: the Reverb WebSocket, when it is turned on.
+            ...array_filter([Realtime::websocketSource()]),
+        ];
+
+        foreach ((array) $request->attributes->get(self::EXTRA_SOURCES, []) as $directive => $sources) {
+            $directives[$directive] = [...($directives[$directive] ?? []), ...(array) $sources];
+        }
 
         $policy = collect($directives)
             ->map(fn (array $sources, string $name) => $name.' '.implode(' ', array_unique($sources)))

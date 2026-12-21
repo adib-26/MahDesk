@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\QueueName;
 use App\Models\InboundEmail;
 use App\Services\InboundEmail\EmailTicketProcessor;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,7 +18,10 @@ class ProcessInboundEmail implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [10, 60];
 
-    public function __construct(public int $inboundEmailId) {}
+    public function __construct(public int $inboundEmailId)
+    {
+        $this->onQueue(QueueName::Inbound);
+    }
 
     public function handle(EmailTicketProcessor $processor): void
     {

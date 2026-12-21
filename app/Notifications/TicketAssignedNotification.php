@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\QueueName;
 use App\Models\Ticket;
 use App\Notifications\Concerns\StoresTicketNotification;
 use App\Support\MailText;
@@ -17,7 +18,7 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
 
     public function __construct(public Ticket $ticket, public string $excerpt)
     {
-        $this->afterCommit();
+        $this->afterCommit()->onQueue(QueueName::Notifications);
     }
 
     /** @return array<string, mixed> */

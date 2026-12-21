@@ -1,13 +1,16 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { PriorityBadge, StatusBadge } from '@/components/desk-badges';
 import InputError from '@/components/input-error';
+import { LiveIndicator } from '@/components/realtime/live-indicator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useFlashIds, useLiveReload, usePortalActivity } from '@/hooks/use-live-updates';
 import { relativeTime } from '@/lib/desk';
-import type { TicketPriority, TicketStatus } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { cn } from '@/lib/utils';
+import type { SharedData, TicketPriority, TicketStatus } from '@/types';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 interface CustomerTicket {
@@ -59,6 +62,15 @@ export default function CustomerTicketsIndex({
 }) {
     const [showForm, setShowForm] = useState(false);
     const form = useForm({ workspace_id: workspaces[0]?.id ?? '', subject: '', body: '' });
+    const { realtime } = usePage<SharedData>().props;
+
+    // Live tracking for every ticket on the list.
+    const [changed, flashChanged] = useFlashIds();
+    const reloadTickets = useLiveReload(['ticketGroups', 'analytics'], { delay: 300 });
+    usePortalActivity((event) => {
+        flashChanged(event.id);
+        reloadTickets();
+    });
 
     const submit: FormEventHandler = (event) => {
         event.preventDefault();
@@ -83,6 +95,7 @@ export default function CustomerTicketsIndex({
                         <span className="font-display text-lg font-semibold tracking-tight">MahbubDesk</span>
                     </Link>
                     <div className="flex items-center gap-3">
+                        <LiveIndicator />
                         <span className="text-muted-foreground text-sm">My tickets</span>
                         {workspaces.length > 0 && (
                             <Button size="sm" onClick={() => setShowForm((open) => !open)}>
@@ -176,7 +189,10 @@ export default function CustomerTicketsIndex({
                                     <Link
                                         key={ticket.id}
                                         href={route('customer.tickets.show', { ticket: ticket.id })}
-                                        className="hover:bg-muted/40 flex flex-col gap-3 border-b p-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
+                                        className={cn(
+                                            'hover:bg-muted/40 flex flex-col gap-3 border-b p-4 transition-colors duration-1000 last:border-b-0 sm:flex-row sm:items-center sm:justify-between',
+                                            changed.has(ticket.id) && 'bg-stamp/10',
+                                        )}
                                     >
                                         <div className="min-w-0">
                                             <p className="truncate font-medium">
@@ -195,9 +211,11 @@ export default function CustomerTicketsIndex({
                     ))
                 )}
 
-                <Button variant="outline" asChild>
-                    <Link href={route('customer.tickets.index')}>Refresh tickets</Link>
-                </Button>
+                {!realtime && (
+                    <Button variant="outline" asChild>
+                        <Link href={route('customer.tickets.index')}>Refresh tickets</Link>
+                    </Button>
+                )}
             </main>
         </div>
     );

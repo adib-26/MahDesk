@@ -7,8 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useFlashIds, useLiveReload, useTicketActivity } from '@/hooks/use-live-updates';
 import AppLayout from '@/layouts/app-layout';
 import { CATEGORY_LABELS, CHANNEL_LABELS, deskRoute, PRIORITY_LABELS, relativeTime, STATUS_LABELS } from '@/lib/desk';
+import { cn } from '@/lib/utils';
 import type { Contact, Paginated, SharedData, Tag, Ticket, TicketCategory, TicketChannel, TicketPriority, TicketStatus } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
@@ -27,10 +29,20 @@ interface Props {
 
 const statuses: Array<TicketStatus | 'all'> = ['all', 'open', 'pending', 'on_hold', 'resolved', 'closed'];
 
-export default function TicketsIndex({ tickets, filters, statusCounts, agents, tags, contacts = [], teams = [], canCreateTickets }: Props) {
+export default function TicketsIndex({ tickets, filters, statusCounts, agents = [], tags = [], contacts = [], teams = [], canCreateTickets }: Props) {
     const { currentWorkspace } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
     const [open, setOpen] = useState(false);
+
+    // Live queue: refresh this page of results and flash the rows that changed.
+    const [changed, flashChanged] = useFlashIds();
+    const reloadQueue = useLiveReload(['tickets', 'statusCounts'], { delay: 500 });
+    useTicketActivity((event) => {
+        if (event.workspace_id === workspace.id) {
+            flashChanged(event.id);
+            reloadQueue();
+        }
+    });
 
     const apply = (next: Partial<Props['filters']>) => {
         router.get(
@@ -203,7 +215,13 @@ export default function TicketsIndex({ tickets, filters, statusCounts, agents, t
                                 </tr>
                             )}
                             {tickets.data.map((ticket) => (
-                                <tr key={ticket.id} className="hover:bg-muted/40 border-t">
+                                <tr
+                                    key={ticket.id}
+                                    className={cn(
+                                        'hover:bg-muted/40 border-t transition-colors duration-1000',
+                                        changed.has(ticket.id) && 'bg-stamp/10 hover:bg-stamp/15',
+                                    )}
+                                >
                                     <td className="px-4 py-3">
                                         <Link
                                             href={deskRoute('desk.tickets.show', workspace, { ticket: ticket.id })}

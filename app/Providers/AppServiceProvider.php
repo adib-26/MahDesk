@@ -12,6 +12,8 @@ use App\Models\Workspace;
 use App\Policies\ContactPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\WorkspacePolicy;
+use App\Realtime\Realtime;
+use App\Realtime\TicketActivityRecorder;
 use App\Services\CustomerAccountLinker;
 use App\Support\Like;
 use App\Support\PasswordRules;
@@ -33,7 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One recorder per request or queued job; see TicketActivityRecorder.
+        $this->app->scoped(TicketActivityRecorder::class);
     }
 
     /**
@@ -41,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Reverb chosen but its keys are missing (a fresh .env): broadcast
+        // nowhere rather than queue jobs that can only fail.
+        // `php artisan reverb:install` writes the keys.
+        if (config('broadcasting.default') === 'reverb' && ! Realtime::enabled()) {
+            config(['broadcasting.default' => 'null']);
+        }
+
         // Argon2id that also verifies (and upgrades) older bcrypt hashes. See config/hashing.php.
         Hash::extend('argon2id', fn ($app) => new UpgradingArgon2IdHasher($app['config']['hashing.argon'] ?? []));
 
@@ -97,6 +107,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('downloads', fn (Request $request) => Limit::perMinute(60)->by('downloads:'.($request->user()?->id ?: $request->ip())));
+
+        // WebSocket channel subscriptions. A desk page joins a handful of
+        // channels, so this only stops scripted probing of channel names.
+        RateLimiter::for('broadcasting', fn (Request $request) => Limit::perMinute(240)->by('broadcasting:'.($request->user()?->id ?: $request->ip())));
 
         // Public, unauthenticated help center (and its search).
         RateLimiter::for('help-center', fn (Request $request) => Limit::perMinute(60)->by('help:'.$request->ip()));

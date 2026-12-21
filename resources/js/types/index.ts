@@ -37,7 +37,55 @@ export interface SharedData {
     memberRole?: string | null;
     permissions?: string[];
     flash?: { success?: string | null; error?: string | null };
+    /** WebSocket settings when live updates are on; null otherwise. */
+    realtime?: RealtimeConnection | null;
+    /** Desk pages: private channels with activity on tickets this member can see. */
+    ticketChannels?: string[];
     [key: string]: unknown;
+}
+
+export interface RealtimeConnection {
+    key: string;
+    host: string;
+    port: number;
+    scheme: 'http' | 'https';
+    /** Customer-safe activity on the signed-in user's own tickets. */
+    portalChannel: string;
+}
+
+/** `.ticket.activity` on desk channels. Built by App\Realtime\TicketActivityRecorder. */
+export interface TicketActivityEvent {
+    id: number;
+    workspace_id: number;
+    number: number;
+    subject: string;
+    action: 'created' | 'updated' | 'deleted';
+    /** Ticket attributes that changed, e.g. "status" or "assignee_id". */
+    changes: string[];
+    status: TicketStatus;
+    priority: TicketPriority;
+    team_id: number | null;
+    assignee_id: number | null;
+    previous_assignee_id: number | null;
+    customer_replied: boolean;
+    staff_replied: boolean;
+    note_added: boolean;
+    actor: { id: number; name: string } | null;
+    at: string;
+}
+
+/** `.portal.ticket.activity` on the customer's own channel. Never names staff. */
+export interface PortalTicketActivityEvent {
+    id: number;
+    number: number;
+    subject: string;
+    action: 'created' | 'updated' | 'deleted';
+    /** Changed fields the portal shows: status, priority, subject, satisfaction_rating. */
+    changes: string[];
+    status: TicketStatus;
+    priority: TicketPriority;
+    support_replied: boolean;
+    at: string;
 }
 
 export interface User {

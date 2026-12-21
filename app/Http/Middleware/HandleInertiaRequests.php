@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\Workspace;
+use App\Realtime\Realtime;
+use App\Realtime\TicketChannels;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -49,10 +51,32 @@ class HandleInertiaRequests extends Middleware
                 ]) : null,
             ],
             'workspaces' => fn () => $this->workspacesFor($request),
+            'realtime' => fn () => $this->realtimeFor($request),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+        ];
+    }
+
+    /**
+     * WebSocket settings for signed-in, verified users when Reverb is on.
+     * Sent at runtime rather than baked into the asset build, so one build
+     * works in every environment.
+     *
+     * @return array{key: string, host: string, port: int, scheme: string, portalChannel: string}|null
+     */
+    private function realtimeFor(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if (! $user || ! $user->hasVerifiedEmail() || ! Realtime::enabled()) {
+            return null;
+        }
+
+        return [
+            ...Realtime::client(),
+            'portalChannel' => TicketChannels::customer($user->id),
         ];
     }
 

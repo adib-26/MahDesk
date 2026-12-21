@@ -2,6 +2,7 @@ import { ChannelBadge, PriorityBadge, StatusBadge } from '@/components/desk-badg
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { useLiveReload, useTicketActivity } from '@/hooks/use-live-updates';
 import AppLayout from '@/layouts/app-layout';
 import { CATEGORY_LABELS, deskRoute, formatMinutes, PRIORITY_LABELS, relativeTime } from '@/lib/desk';
 import { cn } from '@/lib/utils';
@@ -121,6 +122,16 @@ function Rating({ value }: { value: number | null }) {
 export default function DeskDashboard({ analytics, recentTickets }: Props) {
     const { currentWorkspace, memberRole } = usePage<SharedData>().props;
     const workspace = currentWorkspace!;
+
+    // Figures are cached in Redis and flushed when a ticket changes. The jitter
+    // spreads out reloads when many dashboards are open at once.
+    const reloadFigures = useLiveReload(['analytics', 'recentTickets'], { delay: 1000, jitter: 1500 });
+    useTicketActivity((event) => {
+        if (event.workspace_id === workspace.id) {
+            reloadFigures();
+        }
+    });
+
     const seesOnlyTheirTickets = memberRole === 'agent' || memberRole === 'manager';
     const createdInPeriod = analytics.series.reduce((total, day) => total + day.created, 0);
     const resolvedInPeriod = analytics.series.reduce((total, day) => total + day.resolved, 0);

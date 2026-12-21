@@ -7,15 +7,66 @@ use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\WorkspaceCache;
 use Illuminate\Support\Carbon;
 
 class AnalyticsService
 {
     /**
+     * Fresh for 30 seconds, then served stale for up to two minutes while a
+     * deferred callback recomputes it. Ticket writes flush the workspace's
+     * entries (TicketActivityRecorder), so only time-based figures such as
+     * "breaching soon" can lag, and by two minutes at most.
+     */
+    private const CACHE_TTL = [30, 120];
+
+    public function __construct(private WorkspaceCache $cache) {}
+
+    /**
+     * Figures for the tickets this user can see, cached per workspace and
+     * visibility scope.
+     */
+    public function forWorkspace(Workspace $workspace, User $user): array
+    {
+        return $this->cache->remember(
+            $workspace->id,
+            'analytics:'.$this->visibilityScope($workspace, $user),
+            self::CACHE_TTL,
+            fn () => $this->compute($workspace, $user),
+        );
+    }
+
+    /**
+     * Users who get the same figures share a cache entry. Organization admins
+     * and platform admins see the whole workspace. Everyone else gets their own
+     * entry, keyed by what decides their slice, so a role or team change never
+     * serves figures from the old scope.
+     */
+    private function visibilityScope(Workspace $workspace, User $user): string
+    {
+        $role = $workspace->roleOf($user);
+
+        // agentLeaderboard() narrows an agent's figures even for a platform admin.
+        if (($user->isSuperAdmin() && $role !== MemberRole::Agent) || $role?->isOrganizationAdmin()) {
+            return 'all';
+        }
+
+        $teams = $workspace->teamsFor($user)->orderBy('teams.id')->pluck('teams.id')->implode('.');
+
+        return sprintf(
+            'user:%d:%s:teams:%s:unassigned:%d',
+            $user->id,
+            $role?->value ?? 'none',
+            $teams === '' ? '-' : $teams,
+            (int) $workspace->memberCanViewUnassigned($user),
+        );
+    }
+
+    /**
      * Aggregates are computed in PHP over a bounded window so the same code
      * works on SQLite, MySQL and Postgres without dialect-specific SQL.
      */
-    public function forWorkspace(Workspace $workspace, User $user): array
+    private function compute(Workspace $workspace, User $user): array
     {
         $since = now()->subDays(29)->startOfDay();
 

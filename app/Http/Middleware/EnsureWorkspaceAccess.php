@@ -5,6 +5,8 @@ namespace App\Http\Middleware;
 use App\Authorization\RolePermissions;
 use App\Enums\Permission;
 use App\Models\Workspace;
+use App\Realtime\Realtime;
+use App\Realtime\TicketChannels;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -43,6 +45,8 @@ class EnsureWorkspaceAccess
             'permissions' => $user->isSuperAdmin()
                 ? array_map(fn (Permission $permission) => $permission->value, Permission::cases())
                 : RolePermissions::valuesFor($role),
+            // Live ticket activity this member may receive (routes/channels.php re-checks on subscribe).
+            'ticketChannels' => fn () => Realtime::enabled() ? TicketChannels::forMember($user, $workspace) : [],
         ]);
 
         return $next($request);
